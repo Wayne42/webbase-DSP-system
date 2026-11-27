@@ -1,7 +1,7 @@
 /*
  * File:           defines.h
  *
- * Created:        Wednesday, June 11, 2025 10:56:26 AM
+ * Created:        Friday, November 27, 2026 3:09:28 PM
  * Description:    96kHz_adau1452_cs42448_Filter_Audio IC default download data definitions.
  *
  * This software is distributed in the hope that it will be useful,
@@ -14,12 +14,12 @@
  * are intended for resale to audio product end users. This software
  * may not be distributed whole or in any part to third parties.
  *
- * Copyright ©2025 Analog Devices, Inc. All rights reserved.
+ * Copyright ©2026 Analog Devices, Inc. All rights reserved.
  */
 #ifndef __DEFINES_H__
 #define __DEFINES_H__
 
-#define BufferSize_IC_1     	2946
+#define BufferSize_IC_1     	5094
 #define NumTransactions_IC_1	86
 
 #define BufferSize_IC_2     	0
