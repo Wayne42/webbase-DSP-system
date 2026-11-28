@@ -28,19 +28,34 @@
         <nav class="subnav" id="subnav">
             <a href="#sectionMeter" class="chip">Pegel</a>
             <a href="#sectionPre" class="chip">Pre</a>
+            <a href="#sectionComp" class="chip" id="chipComp">Kompressor</a>
             <!-- Filter-Chips werden hier eingefügt -->
             <a href="#postFilterContainer" class="chip" id="chipPost">Post</a>
+            <a href="#sectionLimiter" class="chip" id="chipLimiter">Limiter</a>
+            <a href="#sectionRta" class="chip">Diagnose</a>
         </nav>
     </header>
 
     <main class="page">
 
         <!-- =======================
+             Einstellungen: gespeichert auf dem ESP32
+             ======================= -->
+        <div class="card system-card">
+            <div class="system-bar">
+                <p class="system-text"><strong>Einstellungen</strong> werden auf dem ESP32 gespeichert
+                    und beim Einschalten automatisch an den DSP übertragen.</p>
+                <button id="applyAll" class="btn system-btn">Alle an DSP senden</button>
+            </div>
+            <p id="outputSystem" class="status"></p>
+        </div>
+
+        <!-- =======================
              Metering + Pre Gain
              ======================= -->
         <section class="row">
             <div class="card" id="sectionMeter">
-                <h2>Eingangspegel</h2>
+                <h2>Ausgangspegel</h2>
                 <div class="led-container">
                     <div class="led-unit">
                         <span id="signalLedL" class="led"></span>
@@ -67,6 +82,58 @@
                 </div>
                 <button id="gainPreSend" class="btn">Senden</button>
                 <p id="outputGainPre" class="status"></p>
+            </div>
+        </section>
+
+        <!-- =======================
+             Kompressor (WDRC) + Expander, 4 Bänder
+             Tabelle und Diagramm werden in app.js erzeugt
+             ======================= -->
+        <section class="row">
+            <div class="card" id="sectionComp">
+                <h2>Kompressor &amp; Expander</h2>
+                <p class="hint">Pro Band: Laute Töne werden abgesenkt (Kompressor), sehr leise Geräusche
+                    wie Rauschen ebenfalls (Expander 1:2). Gilt für L und R gleich. Die Anhebung leiser
+                    Töne macht der EQ.</p>
+
+                <div class="comp-switches">
+                    <div class="switch-row">
+                        <label for="compEnabled">Kompressor</label>
+                        <label class="switch">
+                            <input type="checkbox" id="compEnabled" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="switch-row">
+                        <label for="expEnabled">Expander</label>
+                        <label class="switch">
+                            <input type="checkbox" id="expEnabled" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="comp-table-wrap">
+                    <table class="comp-table">
+                        <thead>
+                            <tr id="compTableHead"><th></th></tr>
+                        </thead>
+                        <tbody id="compTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="comp-actions">
+                    <button id="compCopy" class="link-btn">Werte von Band 1 für alle übernehmen</button>
+                </div>
+                <button id="compSend" class="btn">Senden</button>
+                <p id="outputComp" class="status"></p>
+
+                <h3 class="rta-subtitle">Kennlinien: Ausgang über Eingang in dBFS</h3>
+                <p class="hint">Gestrichelt = keine Veränderung. Gleich eingestellte Bänder liegen übereinander;
+                    mit der Maus über das Diagramm fahren zeigt alle Werte.</p>
+                <div class="comp-legend" id="compLegend"></div>
+                <div class="rta-chart comp-chart" id="compChart"></div>
+                <div class="rta-tooltip" id="compTooltip" hidden></div>
             </div>
         </section>
 
@@ -117,7 +184,7 @@
         </template>
 
         <!-- =======================
-             Post Gain + Mute
+             Post Gain + Limiter + Mute
              ======================= -->
         <section class="row">
             <div class="card" id="postFilterContainer">
@@ -134,6 +201,28 @@
                 <p id="outputGainPost" class="status"></p>
             </div>
 
+            <div class="card" id="sectionLimiter">
+                <div class="card-head">
+                    <h2>Limiter</h2>
+                    <label class="switch" title="Limiter an/aus">
+                        <input type="checkbox" id="limiterEnabled" checked aria-label="Limiter aktiv">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="hint">Begrenzt Spitzen am Ausgang (Schutz für Ohren und Lautsprecher).
+                    Grenze in dBFS (digitaler Pegel), nicht in Schalldruck.</p>
+                <div class="gain-control" id="limiterControls">
+                    <input type="range" id="limiterSlider" min="-24" max="-3" step="0.5" value="-3"
+                        aria-label="Limiter-Grenze">
+                    <div class="field field-unit">
+                        <input type="text" id="limiterInput" inputmode="decimal" placeholder="-3">
+                        <span class="unit">dBFS</span>
+                    </div>
+                </div>
+                <button id="limiterSend" class="btn">Senden</button>
+                <p id="outputLimiter" class="status"></p>
+            </div>
+
             <div class="card">
                 <h2>Ausgang</h2>
                 <div class="switch-row">
@@ -147,8 +236,84 @@
             </div>
         </section>
 
-        <p class="footnote">Eingaben werden im Browser gespeichert und beim nächsten Öffnen vorausgefüllt.
-            <button id="resetStorage" class="link-btn">Gespeicherte Werte löschen</button></p>
+        <!-- =======================
+             Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
+             Kennzahlen, Diagramme und Tabelle werden in app.js gefüllt
+             ======================= -->
+        <section class="row">
+            <div class="card" id="sectionRta">
+                <div class="card-head">
+                    <h2>Diagnose: Pegel pro Band</h2>
+                    <div class="rta-channel" role="group" aria-label="Kanal">
+                        <button class="toggle-btn active" data-channel="L" aria-pressed="true">L</button>
+                        <button class="toggle-btn" data-channel="R" aria-pressed="false">R</button>
+                    </div>
+                </div>
+                <p class="hint">Vergleicht jedes Band direkt nach dem Eingang (vorher) mit dem Signal kurz vor
+                    dem Ausgang (nachher). So siehst du, was die ganze Kette pro Band macht.</p>
+
+                <div class="rta-stats">
+                    <div class="rta-stat">
+                        <span class="rta-stat-label">Größte Anhebung</span>
+                        <span class="rta-stat-value" id="rtaStatBoost">–</span>
+                        <span class="rta-stat-note" id="rtaStatBoostBand">&nbsp;</span>
+                    </div>
+                    <div class="rta-stat">
+                        <span class="rta-stat-label">Größte Absenkung</span>
+                        <span class="rta-stat-value" id="rtaStatCut">–</span>
+                        <span class="rta-stat-note" id="rtaStatCutBand">&nbsp;</span>
+                    </div>
+                    <div class="rta-stat">
+                        <span class="rta-stat-label">Mittlere Änderung</span>
+                        <span class="rta-stat-value" id="rtaStatMean">–</span>
+                        <span class="rta-stat-note" id="rtaStatMeanNote">&nbsp;</span>
+                    </div>
+                </div>
+
+                <div class="rta-panel">
+                    <div class="rta-panel-head">
+                        <h3 class="rta-subtitle">Pegel in dBFS</h3>
+                        <div class="rta-legend">
+                            <span><i class="rta-dot rta-dot-pre"></i>vorher</span>
+                            <span><i class="rta-dot rta-dot-post"></i>nachher</span>
+                        </div>
+                    </div>
+                    <div class="rta-chart" id="rtaLevelChart"></div>
+                </div>
+
+                <div class="rta-panel">
+                    <div class="rta-panel-head">
+                        <h3 class="rta-subtitle">Änderung in dB</h3>
+                        <div class="rta-legend">
+                            <span><i class="rta-swatch rta-up"></i>Anhebung</span>
+                            <span><i class="rta-swatch rta-down"></i>Absenkung</span>
+                        </div>
+                    </div>
+                    <div class="rta-chart" id="rtaDiffChart"></div>
+                </div>
+
+                <div class="rta-options">
+                    <label class="rta-check">
+                        <input type="checkbox" id="rtaRemoveGains">
+                        Pre-/PostGain herausrechnen (nur Kompressor, EQ, Limiter)
+                    </label>
+                    <button id="rtaTableToggle" class="link-btn" aria-expanded="false">Als Tabelle</button>
+                </div>
+                <p id="rtaStatus" class="status"></p>
+
+                <div class="rta-table-wrap" id="rtaTableWrap" hidden>
+                    <table class="rta-table">
+                        <thead>
+                            <tr><th>Band</th><th>vorher</th><th>nachher</th><th>Änderung</th></tr>
+                        </thead>
+                        <tbody id="rtaTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="rta-tooltip" id="rtaTooltip" hidden></div>
+            </div>
+        </section>
+
+        <p class="footnote">Alle Werte sind auf dem ESP32 gespeichert und bleiben auch nach einem Neustart erhalten.</p>
     </main>
 
     <script src="app.js"></script>

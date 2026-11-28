@@ -44,6 +44,10 @@ void setupHTTPWebServer(void)
     }
     httpServer.on("/preGain", HTTP_POST, handlePreGain);
     httpServer.on("/postGain", HTTP_POST, handlePostGain);
+    httpServer.on("/limiter", HTTP_POST, handleLimiter); // POST from Client: enabled (0/1), threshold (dBFS)
+    httpServer.on("/compressor", HTTP_POST, handleCompressor); // compEnabled, expEnabled, expN, thrN, ratioN (N = 1...4)
+    httpServer.on("/settings", HTTP_GET, handleGetSettings);   // gespeicherter Stand als JSON
+    httpServer.on("/applyAll", HTTP_POST, handleApplyAll);     // alle Einstellungen erneut an den DSP senden
 
     httpServer.begin(); // Start the httpServer
     // Debbug Print
@@ -208,6 +212,7 @@ void handleMute()
         {
             mute1->setMute(websiteDataMute1); // Set the mute values in the global data class
             mute1->setHasChanged(true);       // Set the flag for the oszillator
+            settingsMarkChanged();            // dauerhaft speichern
 
             if (mute1->getMute() == 0)
             {
@@ -265,7 +270,9 @@ void handleFilter(uint8_t index)
     filter->setFreq(httpServer.arg(argFreq).toFloat());
     filter->setGain(httpServer.arg(argGain).toFloat());
     filter->setQ(httpServer.arg(argQ).toFloat());
+    filter->setBypass(0);        // neue Werte heben den Bypass auf (wie in der Weboberfläche)
     filter->setHasChanged(true); // Set the Flag
+    settingsMarkChanged();
 
     if (!filter->hasDSPAddresses())
     {
@@ -298,6 +305,7 @@ void handleFilterBypass(uint8_t index)
 
     filter->setBypass(static_cast<uint8_t>(httpServer.arg(argBypass).toInt())); // Set the Filter values in the global data class
     filter->setHasChangedBypassed(true);                                       // Set the flag for the Filter
+    settingsMarkChanged();
 
     if (filter->getBypass() == 1)
     {
@@ -322,6 +330,7 @@ void handlePreGain()
         {
             gainPre->setGaindB(websiteDataGain);
             gainPre->setHasChanged(true);
+            settingsMarkChanged();
 
             httpServer.send(200, "text/plain", "Pre Gain: " + String(gainPre->getGaindB()) + "dB");
         }
@@ -349,6 +358,7 @@ void handlePostGain()
         {
             gainPost->setGaindB(websiteDataGain);
             gainPost->setHasChanged(true);
+            settingsMarkChanged();
 
             httpServer.send(200, "text/plain", "Post Gain: " + String(gainPost->getGaindB()) + "dB");
         }
@@ -362,6 +372,97 @@ void handlePostGain()
     {
         httpServer.send(400, "text/plain", "Fehler: Argument postGain fehlt");
     }
+}
+
+// Handle POST requests to "/limiter": enabled (0 = aus, 1 = an) und threshold (Grenze in dBFS)
+void handleLimiter()
+{
+    if (!(httpServer.hasArg("enabled") && httpServer.hasArg("threshold")))
+    {
+        httpServer.send(400, "text/plain", "Fehler: Argument enabled oder threshold fehlt");
+        return;
+    }
+
+    auto *limiter = globalData->getLimiterPtr();
+    if (limiter == nullptr)
+    {
+        httpServer.send(500, "text/plain", "Fehler: Limiter pointer ist null");
+        Serial.println("Fail: Limiter-Pointer is null form handleLimiter");
+        return;
+    }
+
+    limiter->setEnabled(httpServer.arg("enabled").toInt() == 1);
+    limiter->setThresholdDb(httpServer.arg("threshold").toFloat()); // wird auf -24 ... -3 dBFS begrenzt
+    limiter->setHasChanged(true);
+    settingsMarkChanged();
+
+    if (limiter->getEnabled())
+    {
+        httpServer.send(200, "text/plain", "Limiter an, Grenze: " + String(limiter->getThresholdDb(), 1) + " dBFS");
+    }
+    else
+    {
+        httpServer.send(200, "text/plain", "Limiter aus");
+    }
+}
+
+// Handle POST requests to "/compressor": compEnabled, expEnabled (0/1) und pro Band N = 1...4:
+// expN (Expander-Schwelle dBFS), thrN (Kompressor-Schwelle dBFS), ratioN (x:1)
+void handleCompressor()
+{
+    auto *comp = globalData->getCompressorPtr();
+    if (comp == nullptr)
+    {
+        httpServer.send(500, "text/plain", "Fehler: Compressor pointer ist null");
+        return;
+    }
+
+    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    {
+        const String n = String(b + 1);
+        if (!(httpServer.hasArg("exp" + n) && httpServer.hasArg("thr" + n) && httpServer.hasArg("ratio" + n)))
+        {
+            httpServer.send(400, "text/plain", "Fehler: Werte für Band " + n + " fehlen");
+            return;
+        }
+    }
+    if (!(httpServer.hasArg("compEnabled") && httpServer.hasArg("expEnabled")))
+    {
+        httpServer.send(400, "text/plain", "Fehler: Argument compEnabled oder expEnabled fehlt");
+        return;
+    }
+
+    comp->setCompEnabled(httpServer.arg("compEnabled").toInt() == 1);
+    comp->setExpEnabled(httpServer.arg("expEnabled").toInt() == 1);
+    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    {
+        const String n = String(b + 1);
+        comp->setBand(b, httpServer.arg("exp" + n).toFloat(), httpServer.arg("thr" + n).toFloat(),
+                      httpServer.arg("ratio" + n).toFloat()); // Werte werden begrenzt
+    }
+    comp->setHasChanged(true);
+    settingsMarkChanged();
+
+    httpServer.send(200, "text/plain",
+                    String("Kompressor ") + (comp->getCompEnabled() ? "an" : "aus") +
+                        ", Expander " + (comp->getExpEnabled() ? "an" : "aus"));
+}
+
+// Handle GET requests to "/settings": aktueller (gespeicherter) Stand als JSON
+void handleGetSettings()
+{
+    JsonDocument doc;
+    settingsToJson(doc);
+    String json;
+    serializeJson(doc, json);
+    httpServer.send(200, "application/json", json);
+}
+
+// Handle POST requests to "/applyAll": alle Einstellungen erneut an den DSP senden
+void handleApplyAll()
+{
+    settingsApplyAllToDsp();
+    httpServer.send(200, "text/plain", "Alle Einstellungen an den DSP übertragen");
 }
 
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length)

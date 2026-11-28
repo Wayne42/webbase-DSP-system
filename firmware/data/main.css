@@ -226,6 +226,11 @@ h2 {
     opacity: 0.6;
 }
 
+/* Limiter aus: Grenze ausgegraut */
+.gain-control.is-off {
+    opacity: 0.45;
+}
+
 .footnote {
     font-size: 13px;
     color: var(--muted);
@@ -651,6 +656,445 @@ input:checked + .slider:before {
 
 
 /* ===========================
+   Einstellungen (gespeichert auf dem ESP32)
+   =========================== */
+.system-card {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+}
+
+.system-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+
+.system-text {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+    flex: 1 1 280px;
+}
+
+.system-text strong {
+    color: var(--text);
+}
+
+.system-btn {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+
+/* ===========================
+   Kompressor & Expander
+   =========================== */
+#sectionComp {
+    position: relative; /* Bezug für den Tooltip */
+    min-width: 0;
+    /* Bandfarben: Kategorien 1–4 in fester Reihenfolge */
+    --comp-1: #257de0;
+    --comp-2: #f47230;
+    --comp-3: #00b894;
+    --comp-4: #f2a600;
+    --rta-grid: #e7e7e7;
+}
+
+.comp-switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin-bottom: 12px;
+}
+
+.comp-switches .switch-row {
+    gap: 12px;
+}
+
+.comp-table-wrap {
+    overflow-x: auto;
+}
+
+.comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.comp-table th,
+.comp-table td {
+    padding: 4px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.comp-table thead th {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.comp-table thead th span {
+    display: block;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.comp-table tbody th {
+    font-weight: 400;
+    color: var(--muted);
+    white-space: nowrap;
+    padding-right: 10px;
+}
+
+.comp-table td {
+    min-width: 96px;
+}
+
+.comp-table input:disabled {
+    opacity: 0.45;
+}
+
+.comp-actions {
+    margin-top: 8px;
+}
+
+.comp-actions .link-btn {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.comp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.comp-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.comp-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+}
+
+.comp-legend .comp-swatch {
+    margin-right: 0;
+}
+
+.comp-swatch-1 { background: var(--comp-1); }
+.comp-swatch-2 { background: var(--comp-2); }
+.comp-swatch-3 { background: var(--comp-3); }
+.comp-swatch-4 { background: var(--comp-4); }
+
+.comp-chart .comp-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.comp-chart .comp-line-1 { stroke: var(--comp-1); }
+.comp-chart .comp-line-2 { stroke: var(--comp-2); }
+.comp-chart .comp-line-3 { stroke: var(--comp-3); }
+.comp-chart .comp-line-4 { stroke: var(--comp-4); }
+
+/* 1:1-Bezugslinie (keine Veränderung) */
+.comp-chart .comp-ref {
+    stroke: #c2c2c2;
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+}
+
+.comp-chart .comp-cross {
+    stroke: #9aa3ad;
+    stroke-width: 1;
+}
+
+.comp-chart .hit:hover {
+    fill: transparent;
+}
+
+
+/* ===========================
+   Diagnose: Pegel pro Band
+   =========================== */
+#sectionRta {
+    position: relative; /* Bezug für den Tooltip */
+    min-width: 0;       /* Grid-Element darf schmaler als Tabelle/Diagramm werden */
+    --rta-pre: #84b9f3;   /* vorher: helles Blau (gleicher Farbton, heller) */
+    --rta-post: #1b64be;  /* nachher: dunkles Blau */
+    --rta-up: #257de0;    /* Anhebung */
+    --rta-down: #ec4647;  /* Absenkung */
+    --rta-grid: #e7e7e7;
+    --rta-axis: #c2c2c2;
+    --rta-connector: #b8c0c9;
+}
+
+/* Kanalwahl: aktive Auswahl neutral statt rot (rot = Bypass) */
+.rta-channel {
+    display: flex;
+    gap: 4px;
+}
+
+.rta-channel .toggle-btn.active {
+    background: var(--text);
+    border-color: var(--text);
+}
+
+/* Kennzahlen */
+.rta-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.rta-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    min-width: 0;
+}
+
+.rta-stat-label {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rta-stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rta-stat-note {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Diagramm-Abschnitte mit Überschrift + Legende in einer Zeile */
+.rta-panel {
+    margin-top: 12px;
+}
+
+.rta-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin-bottom: 8px;
+}
+
+.rta-panel-head .rta-subtitle {
+    margin: 0;
+}
+
+.rta-subtitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 14px 0 4px;
+}
+
+.rta-legend {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rta-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rta-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+.rta-swatch.rta-up { background: var(--rta-up); }
+.rta-swatch.rta-down { background: var(--rta-down); }
+
+.rta-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.rta-dot-pre { background: var(--rta-pre); }
+.rta-dot-post { background: var(--rta-post); }
+
+/* Diagramme (auch vom Kompressor-Diagramm genutzt) */
+.rta-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.rta-chart text {
+    font-size: 11px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-chart .rta-band-label {
+    fill: var(--text);
+}
+
+.rta-chart .grid { stroke: var(--rta-grid); stroke-width: 1; }
+.rta-chart .axis { stroke: var(--rta-axis); stroke-width: 1; }
+.rta-chart .hit { fill: transparent; cursor: default; }
+
+/* Spalte des Bands unter dem Mauszeiger leicht hervorheben */
+.rta-chart .rta-column { fill: transparent; transition: fill 0.15s; }
+.rta-chart .rta-column.active { fill: rgba(31, 41, 51, 0.05); }
+
+/* Hantel: Verbindung + zwei Punkte mit hellem Ring (bleiben unterscheidbar, wenn sie sich überlappen) */
+.rta-chart .rta-connector {
+    fill: none;
+    stroke: var(--rta-connector);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.rta-chart .rta-pre,
+.rta-chart .rta-post {
+    stroke: var(--card);
+    stroke-width: 2;
+}
+
+.rta-chart .rta-pre { fill: var(--rta-pre); }
+.rta-chart .rta-post { fill: var(--rta-post); }
+
+.rta-chart .rta-bar.rta-up { fill: var(--rta-up); }
+.rta-chart .rta-bar.rta-down { fill: var(--rta-down); }
+
+/* Weiche Übergänge der Live-Werte (Browser ohne CSS-Geometrie springen einfach) */
+.rta-chart .rta-pre,
+.rta-chart .rta-post {
+    transition: cy 0.25s ease-out;
+}
+
+.rta-chart .rta-connector,
+.rta-chart .rta-bar {
+    transition: d 0.25s ease-out, fill 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rta-chart .rta-pre,
+    .rta-chart .rta-post,
+    .rta-chart .rta-connector,
+    .rta-chart .rta-bar {
+        transition: none;
+    }
+}
+
+.rta-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.rta-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--text);
+}
+
+.rta-options .link-btn {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.rta-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+    z-index: 5;
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-tooltip strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.rta-tooltip .rta-dot,
+.rta-tooltip .rta-swatch {
+    margin-right: 6px;
+}
+
+.rta-table-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+}
+
+.rta-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-table th,
+.rta-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+}
+
+.rta-table th:first-child,
+.rta-table td:first-child {
+    text-align: left;
+}
+
+.rta-table th {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+
+/* ===========================
    Smartphone
    =========================== */
 @media (max-width: 600px) {
@@ -664,5 +1108,22 @@ input:checked + .slider:before {
 
     .page {
         padding-top: 12px;
+    }
+
+    /* Diagramm wird skaliert -> Schrift in SVG-Einheiten größer, damit sie lesbar bleibt */
+    .rta-chart text {
+        font-size: 20px;
+    }
+
+    .rta-stats {
+        gap: 6px;
+    }
+
+    .rta-stat {
+        padding: 8px;
+    }
+
+    .rta-stat-value {
+        font-size: 17px;
     }
 }

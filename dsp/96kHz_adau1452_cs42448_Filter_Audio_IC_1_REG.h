@@ -1,7 +1,7 @@
 /*
  * File:           C:\Users\ferha\Desktop\webbasedsp\unsere_version\webbase-DSP-system\dsp\96kHz_adau1452_cs42448_Filter_Audio_IC_1_REG.h
  *
- * Created:        Friday, November 27, 2026 3:09:28 PM
+ * Created:        Saturday, November 28, 2026 10:43:16 PM
  * Description:    96kHz_adau1452_cs42448_Filter_Audio:IC 1 control register definitions.
  *
  * This software is distributed in the hope that it will be useful,

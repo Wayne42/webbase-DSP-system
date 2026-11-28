@@ -96,6 +96,8 @@ void GlobalData::Filter::writeCoefficientsSafeload(double b2Value, double b1Valu
     }
 }
 
+bool GlobalData::Filter::isConfigured() const { return freq > 0.0f && q > 0.0f; }
+
 // Schreibt die berechneten Koeffizienten
 void GlobalData::Filter::writeSafeloadRegister()
 {
@@ -120,6 +122,39 @@ void GlobalData::Meter::updateMeterValues()
     // Serial.println("Meter L:" + String(MeterLdB));
     MeterRdB = floatTodB(sqrt(dspReadRegister(dspAdressMeterRCh2)));
     // Serial.println("Meter R:" + String(MeterRdB));
+}
+
+// Liest NUM_RTA_BANDS Bandpegel ab startAddress.
+// Der Level Detector Designer legt die Pegel als 8.24-Wert direkt in dB ab (_RTA_Out_n).
+void GlobalData::Meter::readRtaBands(uint16_t startAddress, float *target)
+{
+    for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+    {
+        float db = dspReadRegister(startAddress + band);
+        if (!isfinite(db))
+        {
+            db = RTA_DB_MIN;
+        }
+        target[band] = constrain(db, RTA_DB_MIN, RTA_DB_MAX);
+    }
+}
+
+void GlobalData::Meter::updateRtaValues()
+{
+    readRtaBands(dspAdressRtaPreL, rtaPreL);
+    readRtaBands(dspAdressRtaPreR, rtaPreR);
+    readRtaBands(dspAdressRtaPostL, rtaPostL);
+    readRtaBands(dspAdressRtaPostR, rtaPostR);
+}
+
+// Bandpegel als JSON-Array, auf 0,1 dB gerundet (hält die WebSocket-Nachricht klein)
+static void addRtaArray(JsonObject parent, const char *key, const float *values)
+{
+    JsonArray array = parent[key].to<JsonArray>();
+    for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+    {
+        array.add(roundf(values[band] * 10.0f) / 10.0f);
+    }
 }
 
 float GlobalData::Meter::getLdB()
@@ -167,6 +202,24 @@ String GlobalData::Meter::getDataForWebsocket()
     else
     {
         meterDoc["Right"] = MeterRdB;
+    }
+
+    // Diagnose: Mehrband-Pegel vorher/nachher
+    updateRtaValues();
+    JsonObject rta = meterDoc["Rta"].to<JsonObject>();
+    addRtaArray(rta, "preL", rtaPreL);
+    addRtaArray(rta, "preR", rtaPreR);
+    addRtaArray(rta, "postL", rtaPostL);
+    addRtaArray(rta, "postR", rtaPostR);
+
+    // Aktuelle Pre-/PostGain-Werte, damit die Weboberfläche sie aus der Differenz herausrechnen kann
+    auto *gainPre = globalData->getGainPrePtr();
+    auto *gainPost = globalData->getGainPostPtr();
+    if (gainPre != nullptr && gainPost != nullptr)
+    {
+        JsonObject gains = meterDoc["Gains"].to<JsonObject>();
+        gains["pre"] = gainPre->getGaindB();
+        gains["post"] = gainPost->getGaindB();
     }
 
     String stringJsonMeter;
@@ -220,6 +273,27 @@ bool GlobalData::Safeload::checkSafeloadAudioFrameOver()
     }
     else
         return false;
+}
+
+void GlobalData::Safeload::write(uint16_t targetAddress, const float *values, uint8_t count)
+{
+    if (count == 0 || count > 5)
+    {
+        return;
+    }
+    const uint16_t dataAddresses[] = {dspAdressSafeloadData0, dspAdressSafeloadData1, dspAdressSafeloadData2,
+                                      dspAdressSafeloadData3, dspAdressSafeloadData4};
+    while (!checkSafeloadAudioFrameOver())
+    {
+        // Wait until the current audio frame is complete before writing to safeload
+        delayMicroseconds(1);
+    }
+    for (uint8_t i = 0; i < count; i++)
+    {
+        dspWriteRegister_8_24(dataAddresses[i], values[i]);
+    }
+    dspWriteSafeloadAdressRegister(targetAddress);
+    dspWriteRegisterFixPoint(dspAdressSafeloadNumber, count);
 }
 
 // Gain Methoden Implementierung
@@ -297,6 +371,136 @@ void GlobalData::Gain::writeSafeloadRegister()
     dspWriteRegisterFixPoint(safeload->getDSPAdressSafeloadNumber(), parameterCount);
 }
 
+// Limiter Methoden Implementierung
+bool GlobalData::Limiter::getHasChanged() const { return hasChanged; }
+void GlobalData::Limiter::setHasChanged(bool value) { hasChanged = value; }
+
+bool GlobalData::Limiter::getEnabled() const { return enabled; }
+void GlobalData::Limiter::setEnabled(bool value) { enabled = value; }
+
+float GlobalData::Limiter::getThresholdDb() const { return thresholdDb; }
+void GlobalData::Limiter::setThresholdDb(float value)
+{
+    if (isnan(value))
+    {
+        return;
+    }
+    thresholdDb = constrain(value, MIN_THRESHOLD_DB, MAIN_THRESHOLD_DB);
+}
+
+float GlobalData::Limiter::getOffsetDb() const
+{
+    return enabled ? (MAIN_THRESHOLD_DB - thresholdDb) : OFF_OFFSET_DB;
+}
+
+// Schreibt einen einzelnen 8.24-Wert per Safeload an die Zieladresse
+static void writeSingleSafeload(GlobalData::Safeload *safeload, uint16_t targetAddress, float value)
+{
+    safeload->write(targetAddress, &value, 1);
+}
+
+void GlobalData::Limiter::writeSafeloadRegister()
+{
+    auto *safeload = globalData->getSafeloadPtr();
+
+    if (safeload == nullptr)
+    {
+        Serial.println("Safeloadptr is Null GlobalData::Limiter::writeSafeloadRegister()");
+        return;
+    }
+
+    const float offsetDb = getOffsetDb();
+    const float preLinear = dBToFloat(offsetDb);   // Pre:  +X dB
+    const float postLinear = dBToFloat(-offsetDb); // Post: -X dB
+
+    // Zuerst den Block schreiben, der leiser macht, damit zwischen den beiden Safeloads
+    // nie kurzzeitig mehr Pegel am Ausgang ankommt als vorher oder nachher.
+    if (offsetDb > writtenOffsetDb)
+    {
+        writeSingleSafeload(safeload, dspAdressPost, postLinear);
+        writeSingleSafeload(safeload, dspAdressPre, preLinear);
+    }
+    else
+    {
+        writeSingleSafeload(safeload, dspAdressPre, preLinear);
+        writeSingleSafeload(safeload, dspAdressPost, postLinear);
+    }
+    writtenOffsetDb = offsetDb;
+}
+
+// Compressor Methoden Implementierung
+bool GlobalData::Compressor::getHasChanged() const { return hasChanged; }
+void GlobalData::Compressor::setHasChanged(bool value) { hasChanged = value; }
+
+bool GlobalData::Compressor::getCompEnabled() const { return compEnabled; }
+void GlobalData::Compressor::setCompEnabled(bool value) { compEnabled = value; }
+bool GlobalData::Compressor::getExpEnabled() const { return expEnabled; }
+void GlobalData::Compressor::setExpEnabled(bool value) { expEnabled = value; }
+
+const GlobalData::Compressor::Band &GlobalData::Compressor::getBand(uint8_t index) const
+{
+    return bands[index < NUM_BANDS ? index : 0];
+}
+
+void GlobalData::Compressor::setBand(uint8_t index, float expThreshold, float threshold, float ratio)
+{
+    if (index >= NUM_BANDS || isnan(expThreshold) || isnan(threshold) || isnan(ratio))
+    {
+        return;
+    }
+    Band &band = bands[index];
+    band.threshold = constrain(threshold, THRESHOLD_MIN_DB, THRESHOLD_MAX_DB);
+    band.expThreshold = constrain(expThreshold, EXP_THRESHOLD_MIN_DB, band.threshold);
+    band.ratio = constrain(ratio, RATIO_MIN, RATIO_MAX);
+}
+
+float GlobalData::Compressor::gainDb(uint8_t index, float inputDb) const
+{
+    const Band &band = getBand(index);
+    float gain = 0.0f;
+    if (compEnabled && inputDb > band.threshold)
+    {
+        // Ausgang = Schwelle + (Eingang - Schwelle) / Ratio
+        gain -= (inputDb - band.threshold) * (1.0f - 1.0f / band.ratio);
+    }
+    if (expEnabled && inputDb < band.expThreshold)
+    {
+        // Expansion 1:2: pro dB unter der Schwelle 1 dB zusätzliche Absenkung (begrenzt)
+        const float maxAttenuation = EXP_MAX_ATT_DB; // Kopie: static constexpr nicht per Referenz an min() übergeben
+        gain -= min((band.expThreshold - inputDb) * (EXP_RATIO - 1.0f), maxAttenuation);
+    }
+    return gain;
+}
+
+void GlobalData::Compressor::writeTables()
+{
+    auto *safeload = globalData->getSafeloadPtr();
+    if (safeload == nullptr)
+    {
+        Serial.println("Safeloadptr is Null GlobalData::Compressor::writeTables()");
+        return;
+    }
+
+    float table[POINTS_PER_BAND];
+    for (uint8_t band = 0; band < NUM_BANDS; band++)
+    {
+        for (uint8_t i = 0; i < POINTS_PER_BAND - 1; i++)
+        {
+            table[i] = dBToFloat(gainDb(band, TABLE_START_DB + TABLE_STEP_DB * i));
+        }
+        // letzter Eintrag (+24 dBFS): Ausgang bleibt auf dem Wert von +21 dBFS
+        table[POINTS_PER_BAND - 1] = table[POINTS_PER_BAND - 2] * M_SQRT1_2;
+
+        // in Blöcken zu 5 Werten per Safeload schreiben
+        const uint16_t bandAddress = dspAdressPoints + band * POINTS_PER_BAND;
+        for (uint8_t offset = 0; offset < POINTS_PER_BAND; offset += 5)
+        {
+            const uint8_t count = min<uint8_t>(5, POINTS_PER_BAND - offset);
+            safeload->write(bandAddress + offset, &table[offset], count);
+        }
+    }
+}
+
 // Konstruktor Implementierung
 GlobalData::GlobalData()
     : mute1(
@@ -324,7 +528,15 @@ GlobalData::GlobalData()
           DSPAddresses::Ch2_PostGain_SlewMode),
       meter(
           DSPAddresses::Ch1_MeterL,
-          DSPAddresses::Ch2_MeterR)
+          DSPAddresses::Ch2_MeterR,
+          DSPAddresses::Rta_PreL,
+          DSPAddresses::Rta_PreR,
+          DSPAddresses::Rta_PostL,
+          DSPAddresses::Rta_PostR),
+      limiter(
+          DSPAddresses::Limiter_Pre,
+          DSPAddresses::Limiter_Post),
+      compressor(DSPAddresses::Comp_Points)
 {
     // DSP-Adressen aus der Tabelle in DSPSignals.h den Filtern zuweisen
     for (uint8_t i = 0; i < NUM_FILTERS; i++)
@@ -372,6 +584,16 @@ GlobalData::Gain *GlobalData::getGainPrePtr()
 GlobalData::Gain *GlobalData::getGainPostPtr()
 {
     return &gainPost;
+}
+
+GlobalData::Limiter *GlobalData::getLimiterPtr()
+{
+    return &limiter;
+}
+
+GlobalData::Compressor *GlobalData::getCompressorPtr()
+{
+    return &compressor;
 }
 
 // Mount SPIFFS

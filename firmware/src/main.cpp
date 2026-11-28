@@ -64,6 +64,7 @@ void setup()
     return;                                                                     
   }
   mountSPIFFS(); // Mount the SPIFFS filesystem to access files
+  settingsLoad(); // gespeicherte Einstellungen laden (werden kurz nach dem Start an den DSP gesendet)
 
   // --- SMART WIFI SELECTION ---
   bool isConnected = connectToHomeWiFi();
@@ -97,6 +98,7 @@ void setup()
 
 void loop()
 {
+  settingsLoop();             // gespeicherte Werte nach dem Start an den DSP senden, Änderungen verzögert speichern
   handleNewDatafromWebsite(); // Check for new data from the website and update the DSP register if needed
   webSocketsendMeter();       // Send Meter Data with sendIntervall_ms
   httpServer.handleClient();  // Handle incoming HTTP requests from clients connected to the web httpServer

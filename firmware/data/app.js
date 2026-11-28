@@ -17,13 +17,18 @@ const FILTER_LIMITS = {
     gainMin: -45,
     gainMax: 45
 };
+// Limiter-Grenze in dBFS, muss zu GlobalData::Limiter in der Firmware (include/IO.h) passen
+const LIMITER_LIMITS = {
+    min: -24,
+    max: -3
+};
 
 const $ = id => document.getElementById(id);
 
 
 // -------------------------------------
 // localStorage (Eingaben merken)
-// Alle Schlüssel beginnen mit "dsp." – hoertest.js nutzt dieselben Filter-Schlüssel
+// Nur noch für Anzeige-Optionen (z. B. Kanal der Diagnose). DSP-Werte speichert der ESP32 (GET /settings).
 // -------------------------------------
 
 const STORAGE_PREFIX = 'dsp.';
@@ -156,8 +161,14 @@ function updateSignalLed(signalLed, level) {
 
 // -------------------------------------
 // Pre / Post Gain
-// Slider und Textfeld sind gekoppelt, der Wert wird gespeichert
+// Slider und Textfeld sind gekoppelt. Gespeichert wird auf dem ESP32.
 // -------------------------------------
+
+// Wert in Textfeld und Slider eintragen (z. B. aus den gespeicherten Einstellungen)
+function showGain(name, dB) {
+    $(`gain${name}Input`).value = dB;
+    $(`gain${name}Slider`).value = dB;
+}
 
 function setupGain(name) {
     // name = 'Pre' | 'Post'
@@ -167,21 +178,13 @@ function setupGain(name) {
     const button = $(`gain${name}Send`);
     const outputId = `outputGain${name}`;
 
-    const saved = store.get(key);
-    if (saved !== null) {
-        input.value = saved;
-        if (isValidNumber(saved)) slider.value = normalizeNumber(saved);
-    }
-
     slider.addEventListener('input', () => {
         input.value = slider.value;
-        store.set(key, input.value);
     });
     // Loslassen des Sliders sendet direkt
     slider.addEventListener('change', () => button.click());
 
     input.addEventListener('input', () => {
-        store.set(key, input.value);
         if (isValidNumber(input.value)) slider.value = normalizeNumber(input.value);
     });
     sendOnEnter(input, button);
@@ -199,7 +202,6 @@ function setupGain(name) {
             return;
         }
         input.value = value;
-        store.set(key, value);
         sendPostRequest(`/${key}`, { [key]: normalized }, outputId);
     });
 }
@@ -212,13 +214,14 @@ setupGain('Post');
 // Filter
 // -------------------------------------
 
-// Gespeicherter Zustand eines Filters: { type, freq, gain, q, bypass }
-function loadFilter(n) {
-    return store.get(`filter${n}`, {});
-}
-
-function saveFilter(n, patch) {
-    store.set(`filter${n}`, { ...loadFilter(n), ...patch });
+// Gespeicherte Werte eines Filters eintragen: { configured, freq, gain, q, bypass } vom ESP32
+function showFilter(n, filter) {
+    if (filter.configured) {
+        $(`freq${n}`).value = filter.freq;
+        $(`gain${n}`).value = filter.gain;
+        $(`q${n}`).value = filter.q;
+    }
+    setBypassButton(n, filter.bypass === 1);
 }
 
 // Erzeugt die Karte für Filter n (1-basiert) aus dem Template und vergibt die IDs
@@ -294,20 +297,18 @@ function sendFilter(n) {
         [`type${n}`]: type
     }, outputId);
 
-    // Neue Werte heben den Bypass auf
+    // Neue Werte heben den Bypass auf (die Firmware macht das ebenso)
     setBypassButton(n, false);
-    saveFilter(n, { bypass: false });
 }
 
 // Bypass von Filter n umschalten (1 = Bypass aktiv, 0 = Bypass aus)
 function toggleBypass(n) {
     const isBypassed = !$(`bypassFilter${n}`).classList.contains('active');
     setBypassButton(n, isBypassed);
-    saveFilter(n, { bypass: isBypassed });
     sendPostRequest(`/bypassFilter${n}`, { [`bypass${n}`]: isBypassed ? 1 : 0 }, `outputFilter${n}`);
 }
 
-// Alle Filter-Karten und Sprung-Chips erzeugen, gespeicherte Werte eintragen
+// Alle Filter-Karten und Sprung-Chips erzeugen (Werte kommen später per loadSettings())
 (() => {
     const template = $('filterTemplate');
     const grid = $('filterGrid');
@@ -323,21 +324,10 @@ function toggleBypass(n) {
         chip.textContent = `F${n}`;
         chipPost.before(chip);
 
-        // Gespeicherte Werte vorbefüllen und Änderungen direkt speichern
-        const saved = loadFilter(n);
         for (const name of ['freq', 'gain', 'q']) {
-            const input = $(`${name}${n}`);
-            if (saved[name] !== undefined) input.value = saved[name];
-            input.addEventListener('input', () => saveFilter(n, { [name]: input.value }));
-            sendOnEnter(input, $(`filter${n}send`));
+            sendOnEnter($(`${name}${n}`), $(`filter${n}send`));
         }
-        const typeSelect = $(`typeFilter${n}`);
-        if (saved.type && typeSelect.querySelector(`option[value="${saved.type}"]`)) {
-            typeSelect.value = saved.type;
-        }
-        typeSelect.addEventListener('change', () => saveFilter(n, { type: typeSelect.value }));
-
-        setBypassButton(n, saved.bypass === true);
+        setBypassButton(n, false);
 
         $(`filter${n}send`).addEventListener('click', () => sendFilter(n));
         $(`bypassFilter${n}`).addEventListener('click', () => toggleBypass(n));
@@ -346,30 +336,332 @@ function toggleBypass(n) {
 
 
 // -------------------------------------
-// Mute
+// Limiter
+// Schalter an/aus + Grenze in dBFS (gespeichert auf dem ESP32)
 // -------------------------------------
 
-(() => {
-    const checkbox = $('muteCheckbox');
-    checkbox.checked = store.get('mute', false) === true;
+const limiterUI = (() => {
+    const checkbox = $('limiterEnabled');
+    const controls = $('limiterControls');
+    const slider = $('limiterSlider');
+    const input = $('limiterInput');
+    const button = $('limiterSend');
+    const chip = $('chipLimiter');
+    const outputId = 'outputLimiter';
+
+    // Aus-Zustand anzeigen: Grenze ausgegraut, Chip durchgestrichen
+    function showEnabled(enabled) {
+        controls.classList.toggle('is-off', !enabled);
+        chip.classList.toggle('is-bypassed', !enabled);
+        slider.disabled = !enabled;
+        input.disabled = !enabled;
+        button.disabled = !enabled;
+    }
+    showEnabled(checkbox.checked);
+
+    // Prüft die Grenze und sendet Zustand + Grenze an den ESP
+    function send() {
+        let value = input.value === '' ? slider.value : input.value;
+        // Beim Ausschalten zählt die Grenze nicht -> ungültige Eingabe soll das Abschalten nicht blockieren
+        if (!checkbox.checked && !isValidNumber(value)) value = slider.value;
+        if (!isValidNumber(value)) {
+            setStatus(outputId, 'Keine gültige Zahl (z. B. -6 oder -4,5)', 'error');
+            return;
+        }
+        const normalized = normalizeNumber(value);
+        const num = parseFloat(normalized);
+        if (num < LIMITER_LIMITS.min || num > LIMITER_LIMITS.max) {
+            setStatus(outputId, `Nur Werte von ${LIMITER_LIMITS.min} bis ${LIMITER_LIMITS.max} dBFS`, 'error');
+            return;
+        }
+        input.value = value;
+        sendPostRequest('/limiter', {
+            enabled: checkbox.checked ? 1 : 0,
+            threshold: normalized
+        }, outputId);
+    }
 
     checkbox.addEventListener('change', () => {
-        store.set('mute', checkbox.checked);
-        const value = checkbox.checked ? 0 : 1; // 0 = stumm, 1 = Ton an
-        sendPostRequest('/mute', { mute: value }, 'outputMute');
+        showEnabled(checkbox.checked);
+        send();
     });
+
+    slider.addEventListener('input', () => {
+        input.value = slider.value;
+    });
+    // Loslassen des Sliders sendet direkt
+    slider.addEventListener('change', send);
+
+    input.addEventListener('input', () => {
+        if (isValidNumber(input.value)) slider.value = normalizeNumber(input.value);
+    });
+    sendOnEnter(input, button);
+
+    button.addEventListener('click', send);
+
+    return {
+        // gespeicherte Werte vom ESP32 eintragen: { enabled, threshold }
+        show(limiter) {
+            checkbox.checked = limiter.enabled !== false;
+            input.value = limiter.threshold;
+            slider.value = limiter.threshold;
+            showEnabled(checkbox.checked);
+        }
+    };
 })();
 
 
 // -------------------------------------
-// Gespeicherte Werte löschen
+// Mute
 // -------------------------------------
 
-$('resetStorage').addEventListener('click', () => {
-    if (confirm('Alle gespeicherten Eingaben löschen? Die Werte im DSP bleiben unverändert.')) {
-        store.clear();
-        location.reload();
+$('muteCheckbox').addEventListener('change', () => {
+    const value = $('muteCheckbox').checked ? 0 : 1; // 0 = stumm, 1 = Ton an
+    sendPostRequest('/mute', { mute: value }, 'outputMute');
+});
+
+
+// -------------------------------------
+// Kompressor (WDRC) + Expander, 4 Bänder, gilt für L und R
+// Die Kennlinie muss zu GlobalData::Compressor::gainDb() in der Firmware passen.
+// -------------------------------------
+
+const COMP_BANDS = [
+    { name: 'Band 1', range: 'unter 700 Hz' },
+    { name: 'Band 2', range: '700 Hz – 1,5 kHz' },
+    { name: 'Band 3', range: '1,5 – 3,5 kHz' },
+    { name: 'Band 4', range: 'über 3,5 kHz' }
+];
+const COMP_LIMITS = { thrMin: -90, thrMax: 0, expMin: -100, ratioMin: 1, ratioMax: 10 };
+const COMP_EXP_RATIO = 2;      // Expansion 1:2 (fest)
+const COMP_EXP_MAX_ATT = 40;   // maximale Absenkung durch den Expander in dB
+const COMP_CHART_RANGE = { min: -100, max: 0, step: 20 }; // Achsen des Kennlinien-Diagramms (dBFS)
+
+// Verstärkung in dB bei Eingangspegel x (wie in der Firmware)
+function compGainDb(band, x, compOn, expOn) {
+    let gain = 0;
+    if (compOn && x > band.threshold) gain -= (x - band.threshold) * (1 - 1 / band.ratio);
+    if (expOn && x < band.expThreshold) gain -= Math.min((band.expThreshold - x) * (COMP_EXP_RATIO - 1), COMP_EXP_MAX_ATT);
+    return gain;
+}
+
+const compressorUI = (() => {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const SIZE = { width: 640, height: 300 };
+    const PAD = { left: 44, right: 12, top: 10, bottom: 32 };
+    const plotW = SIZE.width - PAD.left - PAD.right;
+    const plotH = SIZE.height - PAD.top - PAD.bottom;
+    const range = COMP_CHART_RANGE;
+    const outputId = 'outputComp';
+    const card = $('sectionComp');
+    const tooltip = $('compTooltip');
+    const compSwitch = $('compEnabled');
+    const expSwitch = $('expEnabled');
+
+    const xPos = v => PAD.left + (v - range.min) / (range.max - range.min) * plotW;
+    const yPos = v => PAD.top + (range.max - Math.max(range.min, Math.min(range.max, v))) / (range.max - range.min) * plotH;
+    const fmt = v => `${Number(v.toFixed(1))}`.replace('.', ',');
+
+    // Eingabetabelle: eine Spalte pro Band
+    const ROWS = [
+        { key: 'expThreshold', label: 'Expander-Schwelle', unit: 'dBFS' },
+        { key: 'threshold', label: 'Kompressor-Schwelle', unit: 'dBFS' },
+        { key: 'ratio', label: 'Ratio', unit: ': 1' }
+    ];
+    const inputs = ROWS.map(() => []); // inputs[row][band]
+    const headRow = $('compTableHead');
+    COMP_BANDS.forEach(band => {
+        const th = document.createElement('th');
+        th.innerHTML = `${band.name}<span>${band.range}</span>`;
+        headRow.appendChild(th);
+    });
+    ROWS.forEach((row, r) => {
+        const tr = document.createElement('tr');
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = row.label;
+        tr.appendChild(th);
+        COMP_BANDS.forEach((band, b) => {
+            const td = document.createElement('td');
+            const field = document.createElement('div');
+            field.className = 'field field-unit';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            input.setAttribute('aria-label', `${row.label} ${band.name}`);
+            input.addEventListener('input', draw);
+            sendOnEnter(input, $('compSend'));
+            const unit = document.createElement('span');
+            unit.className = 'unit';
+            unit.textContent = row.unit;
+            field.append(input, unit);
+            td.appendChild(field);
+            tr.appendChild(td);
+            inputs[r][b] = input;
+        });
+        $('compTableBody').appendChild(tr);
+    });
+
+    // Liest die Eingaben. strict = true -> Fehlermeldung bei ungültigen Werten, sonst null
+    function readBands(strict) {
+        const bands = [];
+        for (let b = 0; b < COMP_BANDS.length; b++) {
+            const values = {};
+            for (let r = 0; r < ROWS.length; r++) {
+                const raw = inputs[r][b].value;
+                if (!isValidNumber(raw)) {
+                    if (strict) setStatus(outputId, `${COMP_BANDS[b].name}: ${ROWS[r].label} ist keine gültige Zahl`, 'error');
+                    return null;
+                }
+                values[ROWS[r].key] = parseFloat(normalizeNumber(raw));
+            }
+            if (strict) {
+                const name = COMP_BANDS[b].name;
+                if (values.threshold < COMP_LIMITS.thrMin || values.threshold > COMP_LIMITS.thrMax) {
+                    setStatus(outputId, `${name}: Kompressor-Schwelle ${COMP_LIMITS.thrMin} bis ${COMP_LIMITS.thrMax} dBFS`, 'error');
+                    return null;
+                }
+                if (values.expThreshold < COMP_LIMITS.expMin || values.expThreshold > values.threshold) {
+                    setStatus(outputId, `${name}: Expander-Schwelle ${COMP_LIMITS.expMin} dBFS bis zur Kompressor-Schwelle`, 'error');
+                    return null;
+                }
+                if (values.ratio < COMP_LIMITS.ratioMin || values.ratio > COMP_LIMITS.ratioMax) {
+                    setStatus(outputId, `${name}: Ratio ${COMP_LIMITS.ratioMin} bis ${COMP_LIMITS.ratioMax}`, 'error');
+                    return null;
+                }
+            }
+            bands.push(values);
+        }
+        return bands;
     }
+
+    // --- Kennlinien-Diagramm ---
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${SIZE.width} ${SIZE.height}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Kennlinien: Ausgangspegel über Eingangspegel je Band');
+    const el = (tag, attrs, parent = svg) => {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        parent.appendChild(node);
+        return node;
+    };
+    for (let v = range.min; v <= range.max; v += range.step) {
+        el('line', { class: 'grid', x1: PAD.left, x2: SIZE.width - PAD.right, y1: yPos(v), y2: yPos(v) });
+        el('line', { class: 'grid', x1: xPos(v), x2: xPos(v), y1: PAD.top, y2: PAD.top + plotH });
+        el('text', { x: PAD.left - 6, y: yPos(v) + 4, 'text-anchor': 'end' }).textContent = v;
+        el('text', { x: xPos(v), y: SIZE.height - 14, 'text-anchor': 'middle' }).textContent = v;
+    }
+    el('text', { x: PAD.left + plotW / 2, y: SIZE.height - 1, 'text-anchor': 'middle' }).textContent = 'Eingang (dBFS)';
+    el('line', { class: 'comp-ref', x1: xPos(range.min), y1: yPos(range.min), x2: xPos(range.max), y2: yPos(range.max) });
+    const lines = COMP_BANDS.map((_, b) => el('polyline', { class: `comp-line comp-line-${b + 1}`, points: '' }));
+    const crosshair = el('line', { class: 'comp-cross', x1: 0, x2: 0, y1: PAD.top, y2: PAD.top + plotH, visibility: 'hidden' });
+    const hit = el('rect', { class: 'hit', x: PAD.left, y: PAD.top, width: plotW, height: plotH });
+    $('compChart').appendChild(svg);
+
+    // Legende
+    COMP_BANDS.forEach((band, b) => {
+        const item = document.createElement('span');
+        item.innerHTML = `<i class="comp-swatch comp-swatch-${b + 1}"></i>${band.name} (${band.range})`;
+        $('compLegend').appendChild(item);
+    });
+
+    let currentBands = null;
+
+    function draw() {
+        currentBands = readBands(false);
+        lines.forEach((line, b) => {
+            if (!currentBands) {
+                line.setAttribute('points', '');
+                return;
+            }
+            const points = [];
+            for (let x = range.min; x <= range.max; x += 1) {
+                const y = x + compGainDb(currentBands[b], x, compSwitch.checked, expSwitch.checked);
+                points.push(`${xPos(x).toFixed(1)},${yPos(y).toFixed(1)}`);
+            }
+            line.setAttribute('points', points.join(' '));
+        });
+    }
+
+    function showTooltip(event) {
+        if (!currentBands) return;
+        const rect = svg.getBoundingClientRect();
+        const scale = SIZE.width / rect.width;
+        const svgX = (event.clientX - rect.left) * scale;
+        const x = Math.round(range.min + (svgX - PAD.left) / plotW * (range.max - range.min));
+        const clampedX = Math.max(range.min, Math.min(range.max, x));
+        crosshair.setAttribute('x1', xPos(clampedX));
+        crosshair.setAttribute('x2', xPos(clampedX));
+        crosshair.setAttribute('visibility', 'visible');
+
+        const rows = currentBands.map((band, b) => {
+            const gain = compGainDb(band, clampedX, compSwitch.checked, expSwitch.checked);
+            return `<span class="comp-swatch comp-swatch-${b + 1}"></span>${COMP_BANDS[b].name}: ${fmt(clampedX + gain)} dBFS (${gain < 0 ? '−' + fmt(-gain) : '±0'} dB)`;
+        });
+        tooltip.innerHTML = `<strong>Eingang ${fmt(clampedX)} dBFS</strong>${rows.join('<br>')}`;
+        tooltip.hidden = false;
+        const cardRect = card.getBoundingClientRect();
+        let left = event.clientX - cardRect.left + 14;
+        if (left + tooltip.offsetWidth > cardRect.width - 8) left = event.clientX - cardRect.left - tooltip.offsetWidth - 14;
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${event.clientY - cardRect.top + 14}px`;
+    }
+    hit.addEventListener('pointermove', showTooltip);
+    hit.addEventListener('pointerleave', () => {
+        tooltip.hidden = true;
+        crosshair.setAttribute('visibility', 'hidden');
+    });
+
+    // Schalter: Expander-Zeile bzw. Kompressor-Zeilen ausgrauen
+    function showSwitches() {
+        inputs[0].forEach(input => { input.disabled = !expSwitch.checked; });
+        inputs[1].forEach(input => { input.disabled = !compSwitch.checked; });
+        inputs[2].forEach(input => { input.disabled = !compSwitch.checked; });
+        draw();
+    }
+
+    function send() {
+        const bands = readBands(true);
+        if (!bands) return;
+        const data = { compEnabled: compSwitch.checked ? 1 : 0, expEnabled: expSwitch.checked ? 1 : 0 };
+        bands.forEach((band, b) => {
+            data[`exp${b + 1}`] = band.expThreshold;
+            data[`thr${b + 1}`] = band.threshold;
+            data[`ratio${b + 1}`] = band.ratio;
+        });
+        sendPostRequest('/compressor', data, outputId);
+    }
+
+    compSwitch.addEventListener('change', () => { showSwitches(); send(); });
+    expSwitch.addEventListener('change', () => { showSwitches(); send(); });
+    $('compSend').addEventListener('click', send);
+    $('compCopy').addEventListener('click', () => {
+        ROWS.forEach((_, r) => inputs[r].forEach(input => { input.value = inputs[r][0].value; }));
+        draw();
+        setStatus(outputId, 'Werte von Band 1 übernommen – mit „Senden“ übertragen.', 'info');
+    });
+
+    return {
+        // gespeicherte Werte vom ESP32 eintragen: { compEnabled, expEnabled, bands: [{ expThreshold, threshold, ratio }] }
+        show(comp) {
+            compSwitch.checked = comp.compEnabled !== false;
+            expSwitch.checked = comp.expEnabled !== false;
+            comp.bands.forEach((band, b) => {
+                ROWS.forEach((row, r) => { inputs[r][b].value = fmt(band[row.key]); });
+            });
+            showSwitches();
+        }
+    };
+})();
+
+
+// -------------------------------------
+// Einstellungen: vom ESP32 laden, alle an den DSP senden
+// -------------------------------------
+
+$('applyAll').addEventListener('click', () => {
+    sendPostRequest('/applyAll', {}, 'outputSystem');
 });
 
 
@@ -392,9 +684,15 @@ $('resetStorage').addEventListener('click', () => {
 
     function update() {
         const offset = $('subnav').getBoundingClientRect().bottom + 40;
+        // Karten in derselben Zeile (gleiche Oberkante) -> die erste der Zeile markieren
         let active = 0;
+        let activeTop = -Infinity;
         targets.forEach((el, i) => {
-            if (el.getBoundingClientRect().top <= offset) active = i;
+            const top = el.getBoundingClientRect().top;
+            if (top <= offset && top > activeTop + 1) {
+                active = i;
+                activeTop = top;
+            }
         });
         // ganz unten angekommen -> letzten Abschnitt markieren
         if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) {
@@ -410,6 +708,287 @@ $('resetStorage').addEventListener('click', () => {
         requestAnimationFrame(() => { update(); ticking = false; });
     }, { passive: true });
     update();
+})();
+
+
+// -------------------------------------
+// Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
+// Daten kommen per WebSocket (Feld "Rta"), siehe Meter::getDataForWebsocket() in der Firmware.
+// Oben: Hantel-Diagramm (heller Punkt = vorher, dunkler Punkt = nachher),
+// unten: Änderung pro Band (Anhebung blau, Absenkung rot), dazu drei Kennzahlen.
+// -------------------------------------
+
+const RTA_FREQUENCIES = [250, 500, 1000, 2000, 4000, 6000, 8000, 16000]; // muss zu NUM_RTA_BANDS (include/IO.h) passen
+const RTA_LEVEL_RANGE = { min: -100, max: 0, step: 20 }; // dBFS, oberes Diagramm
+const RTA_DIFF_RANGE = { min: -30, max: 30, step: 15 };  // dB, unteres Diagramm
+const RTA_SILENCE_DB = -90;  // ist "vorher" leiser, ist die Änderung nicht aussagekräftig
+const RTA_FLOOR_DB = -119.9; // Firmware begrenzt Stille auf -120 dB
+
+const rta = (() => {
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const WIDTH = 640;
+    const PAD = { left: 44, right: 8, top: 12, bottom: 24 };
+    const plotW = WIDTH - PAD.left - PAD.right;
+    const bandW = plotW / RTA_FREQUENCIES.length;
+    const card = $('sectionRta');
+    const tooltip = $('rtaTooltip');
+    const statusId = 'rtaStatus';
+
+    let channel = store.get('rtaChannel', 'L') === 'R' ? 'R' : 'L';
+    let removeGains = store.get('rtaRemoveGains', false) === true;
+    let lastData = null;  // letzte Nachricht vom ESP
+    let rows = [];        // aufbereitete Werte pro Band für Tooltip, Kennzahlen und Tabelle
+    let hoverBand = null;
+
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+    const num = v => v.toFixed(1).replace('.', ',').replace('-', '−');
+    const formatFreq = f => (f >= 1000 ? `${String(f / 1000).replace('.', ',')} kHz` : `${f} Hz`);
+    const formatFreqShort = f => (f >= 1000 ? `${f / 1000}k` : `${f}`);
+    const formatLevel = v => (v === null ? '–' : v <= RTA_FLOOR_DB ? '−∞' : `${num(v)} dBFS`);
+    const formatDiff = v => (v === null ? '–' : `${v > 0.05 ? '+' : ''}${num(v)} dB`);
+    const center = i => PAD.left + i * bandW + bandW / 2;
+
+    function svgEl(tag, attrs, parent) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+        if (parent) parent.appendChild(el);
+        return el;
+    }
+
+    // Geometrie setzen: als Attribut (überall) und als CSS (dort, wo der Browser es weich animiert)
+    function setPath(el, d) {
+        el.setAttribute('d', d);
+        el.style.d = `path("${d}")`;
+    }
+    function setCircle(el, cy, visible) {
+        el.setAttribute('cy', cy);
+        el.style.cy = `${cy}px`;
+        el.setAttribute('visibility', visible ? 'visible' : 'hidden');
+    }
+
+    // Balken zwischen Grundlinie y0 und Datenende y1, abgerundet nur am Datenende.
+    // Immer dieselbe Befehlsfolge, damit Übergänge (auch durch 0) weich animiert werden.
+    function barPath(x, y0, y1, w) {
+        const h = Math.abs(y1 - y0);
+        const r = Math.min(4, w / 2, h);
+        const dir = y1 < y0 ? 1 : -1; // nach oben: +1
+        const yr = y1 + dir * r;
+        return `M${x},${y0}V${yr}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${yr}V${y0}Z`;
+    }
+
+    // Gerüst eines Diagramms: Raster, y-Achse, Bandbeschriftung, Hover-Spalten
+    function createFrame(containerId, height, range, baseline, label) {
+        const plotH = height - PAD.top - PAD.bottom;
+        const y = v => PAD.top + (range.max - clamp(v, range.min, range.max)) / (range.max - range.min) * plotH;
+        const svg = svgEl('svg', { viewBox: `0 0 ${WIDTH} ${height}`, role: 'img', 'aria-label': label });
+
+        const columns = RTA_FREQUENCIES.map((_, i) =>
+            svgEl('rect', { class: 'rta-column', x: PAD.left + i * bandW + 2, y: PAD.top, width: bandW - 4, height: plotH, rx: 6 }, svg));
+
+        for (let v = range.min; v <= range.max; v += range.step) {
+            svgEl('line', { class: v === baseline ? 'axis' : 'grid', x1: PAD.left, x2: WIDTH - PAD.right, y1: y(v), y2: y(v) }, svg);
+            svgEl('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v > 0 ? `+${v}` : `${v}`;
+        }
+        RTA_FREQUENCIES.forEach((freq, i) => {
+            svgEl('text', { class: 'rta-band-label', x: center(i), y: height - 6, 'text-anchor': 'middle' }, svg).textContent = formatFreqShort(freq);
+        });
+
+        const marks = svgEl('g', {}, svg);
+        // Hover-Flächen über die ganze Bandbreite (größer als die Markierungen)
+        RTA_FREQUENCIES.forEach((_, i) => {
+            const hit = svgEl('rect', { class: 'hit', x: PAD.left + i * bandW, y: 0, width: bandW, height }, svg);
+            hit.addEventListener('pointerenter', e => showTooltip(i, e));
+            hit.addEventListener('pointermove', e => showTooltip(i, e));
+            hit.addEventListener('pointerleave', hideTooltip);
+        });
+
+        $(containerId).appendChild(svg);
+        return { y, marks, columns };
+    }
+
+    // Oberes Diagramm: Hantel pro Band
+    const level = createFrame('rtaLevelChart', 230, RTA_LEVEL_RANGE, RTA_LEVEL_RANGE.min, 'Pegel pro Band vorher und nachher in dBFS');
+    const dumbbells = RTA_FREQUENCIES.map((_, i) => ({
+        connector: svgEl('path', { class: 'rta-connector', d: '' }, level.marks),
+        pre: svgEl('circle', { class: 'rta-pre', cx: center(i), cy: level.y(RTA_LEVEL_RANGE.min), r: 6, visibility: 'hidden' }, level.marks),
+        post: svgEl('circle', { class: 'rta-post', cx: center(i), cy: level.y(RTA_LEVEL_RANGE.min), r: 7, visibility: 'hidden' }, level.marks)
+    }));
+
+    // Unteres Diagramm: Änderung als Balken ab 0 dB
+    const diff = createFrame('rtaDiffChart', 150, RTA_DIFF_RANGE, 0, 'Änderung pro Band in dB');
+    const diffBarW = Math.min(22, bandW * 0.4);
+    const diffBars = RTA_FREQUENCIES.map((_, i) => {
+        const bar = svgEl('path', { class: 'rta-bar rta-up', d: '' }, diff.marks);
+        setPath(bar, barPath(center(i) - diffBarW / 2, diff.y(0), diff.y(0), diffBarW));
+        return bar;
+    });
+
+    // Tabelle (Zugänglichkeit + genaue Werte)
+    const tableCells = RTA_FREQUENCIES.map(freq => {
+        const tr = document.createElement('tr');
+        const cells = [formatFreq(freq), '–', '–', '–'].map(text => {
+            const td = document.createElement('td');
+            td.textContent = text;
+            tr.appendChild(td);
+            return td;
+        });
+        $('rtaTableBody').appendChild(tr);
+        return cells;
+    });
+
+    function drawBand(i, row) {
+        const d = dumbbells[i];
+        const preVisible = row.pre !== null && row.pre > RTA_FLOOR_DB;
+        const postVisible = row.post !== null && row.post > RTA_FLOOR_DB;
+        const yPre = level.y(preVisible ? row.pre : RTA_LEVEL_RANGE.min);
+        const yPost = level.y(postVisible ? row.post : RTA_LEVEL_RANGE.min);
+        setCircle(d.pre, yPre, preVisible);
+        setCircle(d.post, yPost, postVisible);
+        const x = center(i);
+        setPath(d.connector, `M${x},${yPre}L${x},${yPost}`);
+        d.connector.setAttribute('visibility', preVisible && postVisible ? 'visible' : 'hidden');
+
+        const value = row.diff === null ? 0 : row.diff;
+        setPath(diffBars[i], barPath(x - diffBarW / 2, diff.y(0), diff.y(value), diffBarW));
+        diffBars[i].setAttribute('class', `rta-bar ${value >= 0 ? 'rta-up' : 'rta-down'}`);
+    }
+
+    function setStat(valueId, noteId, value, note) {
+        $(valueId).textContent = value;
+        $(noteId).textContent = note || ' ';
+    }
+
+    function updateStats() {
+        const valid = rows.map((row, i) => ({ diff: row.diff, i })).filter(r => r.diff !== null);
+        if (valid.length === 0) {
+            setStat('rtaStatBoost', 'rtaStatBoostBand', '–');
+            setStat('rtaStatCut', 'rtaStatCutBand', '–');
+            setStat('rtaStatMean', 'rtaStatMeanNote', '–');
+            return;
+        }
+        const max = valid.reduce((a, b) => (b.diff > a.diff ? b : a));
+        const min = valid.reduce((a, b) => (b.diff < a.diff ? b : a));
+        const mean = valid.reduce((sum, r) => sum + r.diff, 0) / valid.length;
+
+        if (max.diff > 0.05) setStat('rtaStatBoost', 'rtaStatBoostBand', formatDiff(max.diff), `bei ${formatFreq(RTA_FREQUENCIES[max.i])}`);
+        else setStat('rtaStatBoost', 'rtaStatBoostBand', 'keine');
+        if (min.diff < -0.05) setStat('rtaStatCut', 'rtaStatCutBand', formatDiff(min.diff), `bei ${formatFreq(RTA_FREQUENCIES[min.i])}`);
+        else setStat('rtaStatCut', 'rtaStatCutBand', 'keine');
+        setStat('rtaStatMean', 'rtaStatMeanNote', formatDiff(mean),
+            valid.length === RTA_FREQUENCIES.length ? 'über alle Bänder' : `über ${valid.length} von ${RTA_FREQUENCIES.length} Bändern`);
+    }
+
+    function showTooltip(band, event) {
+        hoverBand = band;
+        [level, diff].forEach(chart => chart.columns.forEach((col, i) => col.classList.toggle('active', i === band)));
+
+        const row = rows[band];
+        tooltip.innerHTML = `<strong>${formatFreq(RTA_FREQUENCIES[band])} · Kanal ${channel}</strong>` +
+            `<span class="rta-dot rta-dot-pre"></span>vorher: ${row ? formatLevel(row.pre) : '–'}<br>` +
+            `<span class="rta-dot rta-dot-post"></span>nachher: ${row ? formatLevel(row.post) : '–'}<br>` +
+            `Änderung: ${row ? formatDiff(row.diff) : '–'}`;
+        tooltip.hidden = false;
+
+        if (event) {
+            // Position relativ zur Karte, am rechten Rand nach links klappen
+            const cardRect = card.getBoundingClientRect();
+            let left = event.clientX - cardRect.left + 14;
+            if (left + tooltip.offsetWidth > cardRect.width - 8) {
+                left = event.clientX - cardRect.left - tooltip.offsetWidth - 14;
+            }
+            tooltip.style.left = `${left}px`;
+            tooltip.style.top = `${event.clientY - cardRect.top + 14}px`;
+        }
+    }
+
+    function hideTooltip() {
+        hoverBand = null;
+        tooltip.hidden = true;
+        [level, diff].forEach(chart => chart.columns.forEach(col => col.classList.remove('active')));
+    }
+
+    function render() {
+        if (!lastData || !lastData.Rta) {
+            setStatus(statusId, 'Warte auf Daten vom ESP …', 'info');
+            return;
+        }
+        const pre = lastData.Rta[`pre${channel}`] || [];
+        const post = lastData.Rta[`post${channel}`] || [];
+        const gains = lastData.Gains || { pre: 0, post: 0 };
+        const gainOffset = removeGains ? (Number(gains.pre) || 0) + (Number(gains.post) || 0) : 0;
+        const muted = $('muteCheckbox').checked;
+
+        let silentBands = 0;
+        rows = RTA_FREQUENCIES.map((_, i) => {
+            const p = Number.isFinite(pre[i]) ? pre[i] : null;
+            const q = Number.isFinite(post[i]) ? post[i] : null;
+            const tooQuiet = p === null || p < RTA_SILENCE_DB;
+            if (tooQuiet) silentBands++;
+            const change = (tooQuiet || q === null || muted) ? null : q - p - gainOffset;
+            return { pre: p, post: q, diff: change };
+        });
+
+        rows.forEach((row, i) => {
+            drawBand(i, row);
+            tableCells[i][1].textContent = formatLevel(row.pre);
+            tableCells[i][2].textContent = formatLevel(row.post);
+            tableCells[i][3].textContent = formatDiff(row.diff);
+        });
+        updateStats();
+
+        if (muted) {
+            setStatus(statusId, 'Ausgang ist stumm geschaltet – keine Änderung berechenbar.', 'info');
+        } else if (silentBands === RTA_FREQUENCIES.length) {
+            setStatus(statusId, 'Kein Eingangssignal – die Änderung erscheint, sobald Musik läuft.', 'info');
+        } else if (removeGains) {
+            setStatus(statusId, `Herausgerechnet: Pre ${formatDiff(Number(gains.pre) || 0)}, Post ${formatDiff(Number(gains.post) || 0)}.`, 'info');
+        } else {
+            setStatus(statusId, '', 'info');
+        }
+
+        if (hoverBand !== null && !tooltip.hidden) showTooltip(hoverBand, null); // Inhalt aktualisieren, Position bleibt
+    }
+
+    // Bedienelemente
+    const channelButtons = [...card.querySelectorAll('[data-channel]')];
+    function setChannel(value) {
+        channel = value;
+        store.set('rtaChannel', value);
+        channelButtons.forEach(btn => {
+            const active = btn.dataset.channel === value;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
+        render();
+    }
+    channelButtons.forEach(btn => btn.addEventListener('click', () => setChannel(btn.dataset.channel)));
+
+    const removeCheckbox = $('rtaRemoveGains');
+    removeCheckbox.checked = removeGains;
+    removeCheckbox.addEventListener('change', () => {
+        removeGains = removeCheckbox.checked;
+        store.set('rtaRemoveGains', removeGains);
+        render();
+    });
+
+    const tableToggle = $('rtaTableToggle');
+    tableToggle.addEventListener('click', () => {
+        const wrap = $('rtaTableWrap');
+        wrap.hidden = !wrap.hidden;
+        tableToggle.setAttribute('aria-expanded', String(!wrap.hidden));
+        tableToggle.textContent = wrap.hidden ? 'Als Tabelle' : 'Tabelle ausblenden';
+    });
+
+    $('muteCheckbox').addEventListener('change', render);
+
+    setChannel(channel);
+
+    return {
+        update(data) {
+            lastData = data;
+            render();
+        }
+    };
 })();
 
 
@@ -461,6 +1040,7 @@ $('resetStorage').addEventListener('click', () => {
                 const data = JSON.parse(message);
                 handleChannelLevel(data.Left, 'channelSignalLedL', 'signalLedL');
                 handleChannelLevel(data.Right, 'channelSignalLedR', 'signalLedR');
+                if (data.Rta) rta.update(data);
             } catch (err) {
                 console.error('Ungültige Nachricht vom ESP:', message, err);
             }
@@ -469,3 +1049,34 @@ $('resetStorage').addEventListener('click', () => {
 
     connectWebSocket();
 })();
+
+
+// -------------------------------------
+// Gespeicherte Einstellungen vom ESP32 laden und in alle Felder eintragen
+// (der ESP32 ist die einzige Quelle, der Browser speichert keine DSP-Werte)
+// -------------------------------------
+
+async function loadSettings() {
+    setStatus('outputSystem', 'Lade Einstellungen vom ESP32 …', 'info');
+    try {
+        const response = await fetch('/settings');
+        if (!response.ok) throw new Error(response.statusText);
+        const settings = await response.json();
+
+        showGain('Pre', settings.preGain);
+        showGain('Post', settings.postGain);
+        settings.filters.forEach((filter, i) => {
+            if (i < FILTER_COUNT) showFilter(i + 1, filter);
+        });
+        $('muteCheckbox').checked = settings.mute === 0; // 0 = stumm
+        limiterUI.show(settings.limiter);
+        compressorUI.show(settings.compressor);
+
+        setStatus('outputSystem', '', 'info');
+    } catch (err) {
+        console.error('Einstellungen konnten nicht geladen werden:', err);
+        setStatus('outputSystem', 'Einstellungen konnten nicht vom ESP32 geladen werden: ' + err.message, 'error');
+    }
+}
+
+loadSettings();

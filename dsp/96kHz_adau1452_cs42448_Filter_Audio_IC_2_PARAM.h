@@ -1,8 +1,8 @@
 /*
- * File:           C:\Users\ferha\Desktop\webbasedsp\unsere_version\webbase-DSP-system\dsp\96kHz_adau1452_cs42448_Filter_Audio_IC_2_REG.h
+ * File:           C:\Users\ferha\Desktop\webbasedsp\unsere_version\webbase-DSP-system\dsp\96kHz_adau1452_cs42448_Filter_Audio_IC_2_PARAM.h
  *
- * Created:        Friday, November 27, 2026 3:09:28 PM
- * Description:    96kHz_adau1452_cs42448_Filter_Audio:IC 2 control register definitions.
+ * Created:        Saturday, November 28, 2026 10:43:16 PM
+ * Description:    96kHz_adau1452_cs42448_Filter_Audio:IC 2 parameter RAM definitions.
  *
  * This software is distributed in the hope that it will be useful,
  * but is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
@@ -16,8 +16,8 @@
  *
  * Copyright ©2026 Analog Devices, Inc. All rights reserved.
  */
-#ifndef __96KHZ_ADAU1452_CS42448_FILTER_AUDIO_IC_2_REG_H__
-#define __96KHZ_ADAU1452_CS42448_FILTER_AUDIO_IC_2_REG_H__
+#ifndef __96KHZ_ADAU1452_CS42448_FILTER_AUDIO_IC_2_PARAM_H__
+#define __96KHZ_ADAU1452_CS42448_FILTER_AUDIO_IC_2_PARAM_H__
 
 
 #endif

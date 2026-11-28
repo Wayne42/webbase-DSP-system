@@ -39,6 +39,9 @@
 #define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in data/app.js passen)
 #define DSP_ADDR_UNASSIGNED 0   // Platzhalter für noch nicht vergebene DSP-Adressen (0 = Stack, wird nie beschrieben)
 #define FILTER_PARAMETER_COUNT 5 // B2, B1, B0, A2, A1 liegen hintereinander im DSP-Speicher
+#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_FREQUENCIES in data/app.js passen
+#define RTA_DB_MIN -120.0f       // Untergrenze der Diagnose-Pegel (Stille / -inf wird hierauf begrenzt)
+#define RTA_DB_MAX 24.0f         // Obergrenze der Diagnose-Pegel
 
 // DSP-Adressen eines Filters (Stereo: Ch1 + Ch2)
 // Es wird nur die Startadresse (B2) benötigt, B1, B0, A2, A1 folgen direkt danach
@@ -127,6 +130,9 @@ public:
         void writeSafeloadRegister();
 
         void writeBypassedSafeloadRegister();
+
+        // true, sobald Frequenz und Q gesetzt sind (vorher lassen sich keine Koeffizienten berechnen)
+        bool isConfigured() const;
     };
 
     // Verschachtelte Klasse für Oszillator
@@ -142,18 +148,37 @@ public:
         // Addressen Channel R
         const uint16_t dspAdressMeterRCh2;
 
+        // Diagnose: Mehrband-Pegel vorher (Eingang) / nachher (Ausgang), je L und R
+        // Startadresse = Band 0, die weiteren Bänder liegen direkt dahinter
+        const uint16_t dspAdressRtaPreL;
+        const uint16_t dspAdressRtaPreR;
+        const uint16_t dspAdressRtaPostL;
+        const uint16_t dspAdressRtaPostR;
+        float rtaPreL[NUM_RTA_BANDS] = {};
+        float rtaPreR[NUM_RTA_BANDS] = {};
+        float rtaPostL[NUM_RTA_BANDS] = {};
+        float rtaPostR[NUM_RTA_BANDS] = {};
+
+        void readRtaBands(uint16_t startAddress, float *target);
+
     public:
         Meter(
-            uint16_t Ch1_MeterL, uint16_t Ch2_MeterR)
+            uint16_t Ch1_MeterL, uint16_t Ch2_MeterR,
+            uint16_t rtaPreL, uint16_t rtaPreR, uint16_t rtaPostL, uint16_t rtaPostR)
             : dspAdressMeterLCh1(Ch1_MeterL),
-              dspAdressMeterRCh2(Ch2_MeterR)
+              dspAdressMeterRCh2(Ch2_MeterR),
+              dspAdressRtaPreL(rtaPreL),
+              dspAdressRtaPreR(rtaPreR),
+              dspAdressRtaPostL(rtaPostL),
+              dspAdressRtaPostR(rtaPostR)
         {
-            sendIntervall_ms = 400;
+            sendIntervall_ms = 250;
         }
         long getLastSend();
         void setLastSend(long values);
         uint16_t getsendIntervall();
         void updateMeterValues();
+        void updateRtaValues();
         float getLdB();
         float getRdB();
         char const *checkInfinityOrNaN(float value);
@@ -166,7 +191,7 @@ public:
     {
     private:
         bool hasChanged = false;
-        uint8_t mute = 0;
+        uint8_t mute = 1; // 1 = Ton an, 0 = stumm (Startwert wie im DSP)
         uint16_t slewMode = 8330;
         uint8_t parameterCount = 2;
         // Adresses
@@ -252,6 +277,9 @@ public:
         uint16_t getDSPAdressSafeloadNumber() const;
 
         bool checkSafeloadAudioFrameOver();
+
+        // Schreibt bis zu 5 aufeinanderfolgende 8.24-Werte ab targetAddress per Safeload
+        void write(uint16_t targetAddress, const float *values, uint8_t count);
     };
 
     class Gain
@@ -306,6 +334,98 @@ public:
         void writeSafeloadRegister();
     };
 
+    // Limiter: Die Kurve von ChX_Limiter_Main ist fest auf -3 dBFS eingestellt.
+    // Die Grenze wird über die gegenläufigen Gains ChX_Limiter_Pre (+X dB) und ChX_Limiter_Post (-X dB) verschoben:
+    // Grenze = -3 dBFS - X. "Aus" = Pre -30 dB / Post +30 dB -> Grenze bei +27 dBFS, greift nie.
+    // Mehrband-Kompressor inkl. Expander (ChX_Multiband_Compressor, 4 Bänder, gilt für L und R)
+    // Kennlinie pro Band: Expansion 1:2 unter expThreshold, linear dazwischen,
+    // Kompression mit ratio über threshold. Der Kompressor senkt nur ab, er hebt nie an.
+    // DSP-Format: pro Band 54 lineare Verstärkungsfaktoren für Eingangspegel -135, -132 ... +21 dBFS,
+    // Eintrag 53 (+24 dBFS) = Eintrag 52 / sqrt(2) (Ausgang ab +21 dBFS flach).
+    class Compressor
+    {
+    public:
+        static constexpr uint8_t NUM_BANDS = 4;
+        static constexpr uint8_t POINTS_PER_BAND = 54;
+        static constexpr float TABLE_START_DB = -135.0f;
+        static constexpr float TABLE_STEP_DB = 3.0f;
+        static constexpr float EXP_RATIO = 2.0f;         // Expansion 1:2
+        static constexpr float EXP_MAX_ATT_DB = 40.0f;   // maximale Absenkung durch den Expander
+        static constexpr float THRESHOLD_MIN_DB = -90.0f;
+        static constexpr float THRESHOLD_MAX_DB = 0.0f;
+        static constexpr float EXP_THRESHOLD_MIN_DB = -100.0f;
+        static constexpr float RATIO_MIN = 1.0f;
+        static constexpr float RATIO_MAX = 10.0f;
+
+        struct Band
+        {
+            float expThreshold; // dBFS, darunter Expansion
+            float threshold;    // dBFS, darüber Kompression
+            float ratio;        // x:1
+        };
+
+    private:
+        bool hasChanged = false;
+        bool compEnabled = true;
+        bool expEnabled = true;
+        Band bands[NUM_BANDS] = {
+            {-60.0f, -40.0f, 2.0f},
+            {-60.0f, -40.0f, 2.0f},
+            {-60.0f, -40.0f, 2.0f},
+            {-60.0f, -40.0f, 2.0f}};
+        const uint16_t dspAdressPoints;
+
+    public:
+        explicit Compressor(uint16_t points) : dspAdressPoints(points) {}
+
+        bool getHasChanged() const;
+        void setHasChanged(bool value);
+
+        bool getCompEnabled() const;
+        void setCompEnabled(bool value);
+        bool getExpEnabled() const;
+        void setExpEnabled(bool value);
+
+        const Band &getBand(uint8_t index) const;
+        // Werte werden begrenzt; expThreshold liegt immer unter threshold
+        void setBand(uint8_t index, float expThreshold, float threshold, float ratio);
+
+        float gainDb(uint8_t band, float inputDb) const; // Verstärkung der Kennlinie bei inputDb
+        void writeTables();                              // alle 4 Tabellen per Safeload in den DSP
+    };
+
+    class Limiter
+    {
+    public:
+        static constexpr float MAIN_THRESHOLD_DB = -3.0f; // fest eingestellte Grenze im Limiter_Main (SigmaStudio)
+        static constexpr float MIN_THRESHOLD_DB = -24.0f; // tiefste einstellbare Grenze
+        static constexpr float OFF_OFFSET_DB = -30.0f;    // Pre-Gain im Zustand "Aus"
+
+    private:
+        bool hasChanged = false;
+        bool enabled = true;                       // Startzustand entspricht dem DSP nach dem Booten (Pre = Post = 0 dB)
+        float thresholdDb = MAIN_THRESHOLD_DB;     // gewünschte Grenze in dBFS
+        float writtenOffsetDb = 0.0f;              // zuletzt geschriebener Pre-Gain X in dB
+        const uint16_t dspAdressPre;
+        const uint16_t dspAdressPost;
+
+    public:
+        Limiter(uint16_t pre, uint16_t post) : dspAdressPre(pre), dspAdressPost(post) {}
+
+        bool getHasChanged() const;
+        void setHasChanged(bool value);
+
+        bool getEnabled() const;
+        void setEnabled(bool value);
+
+        float getThresholdDb() const;
+        void setThresholdDb(float value); // wird auf MIN_THRESHOLD_DB ... MAIN_THRESHOLD_DB begrenzt
+
+        float getOffsetDb() const; // Pre-Gain X in dB für den aktuellen Zustand
+
+        void writeSafeloadRegister();
+    };
+
     // Singleton-Zugriff
     static GlobalData *getInstance();
 
@@ -316,6 +436,8 @@ public:
     Safeload *getSafeloadPtr();
     Gain *getGainPrePtr();
     Gain *getGainPostPtr();
+    Limiter *getLimiterPtr();
+    Compressor *getCompressorPtr();
 
 private:
     GlobalData(); // Konstruktor privat
@@ -327,7 +449,16 @@ private:
     Mute mute1;
     Gain gainPost;
     Gain gainPre;
+    Limiter limiter;
+    Compressor compressor;
 };
+
+// Einstellungen dauerhaft auf dem ESP32 speichern (NVS, bleibt auch bei "uploadfs" erhalten)
+void settingsLoad();                       // beim Start: gespeicherte Werte in GlobalData laden
+void settingsMarkChanged();                // nach jeder Änderung von der Website aufrufen (speichert verzögert)
+void settingsLoop();                       // in loop(): verzögertes Speichern + Übertragung nach dem Start
+void settingsApplyAllToDsp();              // alle Werte (erneut) an den DSP senden
+void settingsToJson(JsonDocument &doc);    // aktueller Stand für GET /settings
 
 extern GlobalData *globalData; // Declare a pointer to the GlobalData class to access global data
 

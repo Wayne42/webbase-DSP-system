@@ -88,6 +88,33 @@ void handleNewDatafromWebsite()
             // Serverbekommt davon nichts mit
             Serial.println("PostGain Ptr is null from handleNewDatafromWebsite");
         }
+
+        // Check Limiter
+        auto *limiter = globalData->getLimiterPtr();
+        if (limiter != nullptr)
+        {
+            if (limiter->getHasChanged() == true)
+            {
+                Serial.println("Limiter has changed: " + String(limiter->getEnabled() ? "an" : "aus") +
+                               ", Grenze: " + String(limiter->getThresholdDb()) + " dBFS, Pre: " + String(limiter->getOffsetDb()) + " dB");
+                limiter->writeSafeloadRegister();
+                limiter->setHasChanged(false);
+            }
+        }
+        else
+        {
+            Serial.println("Limiter Ptr is null from handleNewDatafromWebsite");
+        }
+
+        // Check Compressor
+        auto *compressor = globalData->getCompressorPtr();
+        if (compressor != nullptr && compressor->getHasChanged())
+        {
+            Serial.println("Compressor has changed: Kompression " + String(compressor->getCompEnabled() ? "an" : "aus") +
+                           ", Expander " + String(compressor->getExpEnabled() ? "an" : "aus"));
+            compressor->writeTables();
+            compressor->setHasChanged(false);
+        }
     }
     else
     {

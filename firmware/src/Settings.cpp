@@ -1,0 +1,220 @@
+/****************************************************************************
+ * Filename:    Settings.cpp
+ * Description: Einstellungen dauerhaft auf dem ESP32 speichern und beim Start an den DSP senden
+ * License:     GPL-3.0 License
+ *
+ * Gespeichert wird ein JSON-Text im NVS (Preferences). Das NVS liegt in einer eigenen
+ * Flash-Partition und bleibt daher auch beim Hochladen der Weboberfläche (uploadfs) erhalten.
+ * Dasselbe JSON liefert GET /settings an die Weboberfläche.
+ ****************************************************************************/
+
+#include <Preferences.h>
+#include "IO.h"
+#include "DSPSignals.h"
+
+static const char *PREFS_NAMESPACE = "dsp";
+static const char *PREFS_KEY = "settings";
+static const uint16_t SETTINGS_VERSION = 1;
+
+static const uint32_t SAVE_DELAY_MS = 2000;       // erst speichern, wenn 2 s lang nichts mehr geändert wurde
+static const uint32_t BOOT_APPLY_DELAY_MS = 1000; // nach dem Start warten, bis der DSP aus dem EEPROM gebootet hat
+
+static bool saveRequested = false;
+static uint32_t lastChangeMs = 0;
+static bool bootApplyDone = false;
+
+// -------------------------------------
+// GlobalData -> JSON
+// -------------------------------------
+void settingsToJson(JsonDocument &doc)
+{
+    doc["version"] = SETTINGS_VERSION;
+
+    doc["preGain"] = globalData->getGainPrePtr()->getGaindB();
+    doc["postGain"] = globalData->getGainPostPtr()->getGaindB();
+    doc["mute"] = globalData->getMute1Ptr()->getMute(); // 1 = Ton an, 0 = stumm
+
+    JsonArray filters = doc["filters"].to<JsonArray>();
+    for (uint8_t i = 0; i < NUM_FILTERS; i++)
+    {
+        const GlobalData::Filter *filter = globalData->getFilterPtr(i);
+        JsonObject f = filters.add<JsonObject>();
+        f["configured"] = filter->isConfigured();
+        f["freq"] = filter->getFreq();
+        f["gain"] = filter->getGain();
+        f["q"] = filter->getQ();
+        f["bypass"] = filter->getBypass();
+    }
+
+    const GlobalData::Limiter *limiter = globalData->getLimiterPtr();
+    JsonObject lim = doc["limiter"].to<JsonObject>();
+    lim["enabled"] = limiter->getEnabled();
+    lim["threshold"] = limiter->getThresholdDb();
+
+    const GlobalData::Compressor *comp = globalData->getCompressorPtr();
+    JsonObject c = doc["compressor"].to<JsonObject>();
+    c["compEnabled"] = comp->getCompEnabled();
+    c["expEnabled"] = comp->getExpEnabled();
+    JsonArray bands = c["bands"].to<JsonArray>();
+    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    {
+        const GlobalData::Compressor::Band &band = comp->getBand(b);
+        JsonObject o = bands.add<JsonObject>();
+        o["expThreshold"] = band.expThreshold;
+        o["threshold"] = band.threshold;
+        o["ratio"] = band.ratio;
+    }
+}
+
+// -------------------------------------
+// JSON -> GlobalData (fehlende Felder behalten ihren Startwert)
+// -------------------------------------
+static void settingsFromJson(const JsonDocument &doc)
+{
+    if (doc["preGain"].is<float>())
+        globalData->getGainPrePtr()->setGaindB(doc["preGain"].as<float>());
+    if (doc["postGain"].is<float>())
+        globalData->getGainPostPtr()->setGaindB(doc["postGain"].as<float>());
+    if (doc["mute"].is<int>())
+        globalData->getMute1Ptr()->setMute(doc["mute"].as<int>() == 0 ? 0 : 1);
+
+    JsonArrayConst filters = doc["filters"].as<JsonArrayConst>();
+    for (uint8_t i = 0; i < NUM_FILTERS && i < filters.size(); i++)
+    {
+        JsonObjectConst f = filters[i];
+        GlobalData::Filter *filter = globalData->getFilterPtr(i);
+        filter->setFreq(f["freq"] | 0.0f);
+        filter->setGain(f["gain"] | 0.0f);
+        filter->setQ(f["q"] | 0.0f);
+        filter->setBypass((f["bypass"] | 0) == 1 ? 1 : 0);
+    }
+
+    JsonObjectConst lim = doc["limiter"];
+    if (!lim.isNull())
+    {
+        GlobalData::Limiter *limiter = globalData->getLimiterPtr();
+        limiter->setEnabled(lim["enabled"] | true);
+        const float defaultThreshold = GlobalData::Limiter::MAIN_THRESHOLD_DB; // Kopie: static constexpr nicht per Referenz übergeben
+        limiter->setThresholdDb(lim["threshold"] | defaultThreshold);
+    }
+
+    JsonObjectConst c = doc["compressor"];
+    if (!c.isNull())
+    {
+        GlobalData::Compressor *comp = globalData->getCompressorPtr();
+        comp->setCompEnabled(c["compEnabled"] | true);
+        comp->setExpEnabled(c["expEnabled"] | true);
+        JsonArrayConst bands = c["bands"].as<JsonArrayConst>();
+        for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS && b < bands.size(); b++)
+        {
+            const GlobalData::Compressor::Band &current = comp->getBand(b);
+            comp->setBand(b,
+                          bands[b]["expThreshold"] | current.expThreshold,
+                          bands[b]["threshold"] | current.threshold,
+                          bands[b]["ratio"] | current.ratio);
+        }
+    }
+}
+
+void settingsLoad()
+{
+    Preferences prefs;
+    if (!prefs.begin(PREFS_NAMESPACE, true)) // nur lesen
+    {
+        Serial.println("[Settings] Noch keine gespeicherten Einstellungen -> Startwerte");
+        return;
+    }
+    String json = prefs.getString(PREFS_KEY, "");
+    prefs.end();
+
+    if (json.isEmpty())
+    {
+        Serial.println("[Settings] Noch keine gespeicherten Einstellungen -> Startwerte");
+        return;
+    }
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, json);
+    if (error)
+    {
+        Serial.println("[Settings] Gespeicherte Einstellungen ungültig (" + String(error.c_str()) + ") -> Startwerte");
+        return;
+    }
+    settingsFromJson(doc);
+    Serial.println("[Settings] Einstellungen geladen (" + String(json.length()) + " Bytes)");
+}
+
+static void settingsSave()
+{
+    JsonDocument doc;
+    settingsToJson(doc);
+    String json;
+    serializeJson(doc, json);
+
+    Preferences prefs;
+    if (!prefs.begin(PREFS_NAMESPACE, false))
+    {
+        Serial.println("[Settings] Fehler: NVS konnte nicht geöffnet werden");
+        return;
+    }
+    const size_t written = prefs.putString(PREFS_KEY, json);
+    prefs.end();
+
+    if (written == 0)
+    {
+        Serial.println("[Settings] Fehler beim Speichern");
+        return;
+    }
+    Serial.println("[Settings] Gespeichert (" + String(json.length()) + " Bytes)");
+}
+
+void settingsMarkChanged()
+{
+    saveRequested = true;
+    lastChangeMs = millis();
+}
+
+// Setzt die Änderungs-Flags aller Komponenten -> handleNewDatafromWebsite() schreibt sie in den DSP
+void settingsApplyAllToDsp()
+{
+    globalData->getGainPrePtr()->setHasChanged(true);
+    globalData->getGainPostPtr()->setHasChanged(true);
+    globalData->getMute1Ptr()->setHasChanged(true);
+    globalData->getLimiterPtr()->setHasChanged(true);
+    globalData->getCompressorPtr()->setHasChanged(true);
+
+    for (uint8_t i = 0; i < NUM_FILTERS; i++)
+    {
+        GlobalData::Filter *filter = globalData->getFilterPtr(i);
+        if (!filter->isConfigured())
+        {
+            continue; // nie eingestellt -> DSP-Startwert behalten
+        }
+        // Koeffizienten immer berechnen, damit ein späteres Aufheben des Bypass die richtigen Werte schreibt
+        calculateFilterCoefficients(*filter);
+        if (filter->getBypass() == 1)
+        {
+            filter->setHasChangedBypassed(true); // schreibt neutrale Koeffizienten
+        }
+        else
+        {
+            filter->setHasChanged(true);
+        }
+    }
+    Serial.println("[Settings] Alle Einstellungen werden an den DSP übertragen");
+}
+
+void settingsLoop()
+{
+    if (!bootApplyDone && millis() > BOOT_APPLY_DELAY_MS)
+    {
+        bootApplyDone = true;
+        settingsApplyAllToDsp();
+    }
+
+    if (saveRequested && millis() - lastChangeMs > SAVE_DELAY_MS)
+    {
+        saveRequested = false;
+        settingsSave();
+    }
+}
