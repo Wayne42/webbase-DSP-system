@@ -16,10 +16,10 @@
 #define DSP_SAMPLINGFREQ 96000
 #define DSP_SAMPLING_T 11 // 10,4 µs ist die Periodendauer von der Samplingfrequnez
 
-#define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in web/app.js passen)
+#define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in web/js/config.js passen)
 #define DSP_ADDR_UNASSIGNED 0   // Platzhalter für noch nicht vergebene DSP-Adressen (0 = Stack, wird nie beschrieben)
 #define FILTER_PARAMETER_COUNT 5 // B2, B1, B0, A2, A1 liegen hintereinander im DSP-Speicher
-#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/app.js passen
+#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/js/config.js passen
 #define RTA_DB_MIN -120.0f       // Untergrenze der Diagnose-Pegel (Stille / -inf wird hierauf begrenzt)
 #define RTA_DB_MAX 24.0f         // Obergrenze der Diagnose-Pegel
 

@@ -1,0 +1,135 @@
+// -------------------------------------
+// Einstieg der Weboberfläche: verbindet die Schichten
+//
+//   config.js     feste Werte (Grenzen, Frequenzen, UUIDs)
+//   logic/        Berechnungen, reine Funktionen ohne DOM und ohne Bluetooth
+//   services/     Bluetooth-Verbindung, Befehle an den ESP32, Ton/Mikrofon
+//   state/        zentraler Zustand (store) und Anzeige-Optionen im Browser
+//   ui/           Darstellung: je Karte eine Datei, liest den Zustand und ruft Befehle auf
+//
+// Datenfluss: ESP32 -> services -> store -> ui (zeichnet neu);  Klick in ui -> api -> ESP32
+// -------------------------------------
+
+import { createBleTransport } from './services/ble-transport.js';
+import { createDspApi } from './services/dsp-api.js';
+import { createStore } from './state/store.js';
+import { PREF_KEYS, preferences } from './state/preferences.js';
+import { meanPowerDb, dbToPower, sumLevelsDb } from './logic/levels.js';
+
+import { initConnection } from './ui/connection.js';
+import { initMeter } from './ui/meter.js';
+import { initGains } from './ui/gains.js';
+import { initFilters } from './ui/filters.js';
+import { initLimiter } from './ui/limiter.js';
+import { initMute, initSystem } from './ui/mute-and-system.js';
+import { initCompressor } from './ui/compressor.js';
+import { initDiagnosis } from './ui/diagnosis.js';
+import { initDiagBypass } from './ui/diag-bypass.js';
+import { initNavigation } from './ui/navigation.js';
+import { initHearingTest } from './ui/hearing-test.js';
+import { initCalibration } from './ui/calibration.js';
+
+const NO_BYPASS = { eq: false, comp: false, exp: false, limiter: false };
+
+const transport = createBleTransport();
+const api = createDspApi(transport);
+
+const store = createStore({
+    connection: transport.getStatus(),
+    settings: null,
+    loading: false,
+    loadError: null,
+    calibration: { valid: false, offset: 0 },
+    diagBypass: { ...NO_BYPASS },
+    rtaFreqs: null,
+    liveMeter: preferences.get(PREF_KEYS.liveMeter, false) === true,
+    meter: null,
+    muted: false,
+    view: 'viewEq'
+});
+
+// -------------------------------------
+// Aktionen, die mehrere Teile betreffen
+// -------------------------------------
+const actions = {
+    isConnected: () => transport.isReady(),
+
+    // Alle Einstellungen vom ESP32 holen (der ESP32 ist die einzige Quelle)
+    async loadSettings() {
+        store.set({ loading: true, loadError: null });
+        try {
+            const settings = await api.getSettings();
+            const calibration = settings.calibration && settings.calibration.valid
+                ? { valid: true, offset: Number(settings.calibration.offset) || 0 }
+                : { valid: false, offset: 0 };
+            store.set({
+                loading: false,
+                settings,
+                muted: settings.mute === 0, // 0 = stumm
+                calibration,
+                diagBypass: { ...NO_BYPASS, ...settings.diagBypass },
+                rtaFreqs: settings.rtaFreqs || null
+            });
+        } catch (err) {
+            console.error('Einstellungen konnten nicht geladen werden:', err);
+            store.set({ loading: false, loadError: err.message });
+        }
+    },
+
+    reloadSettingsIfConnected() {
+        if (transport.isReady()) actions.loadSettings();
+    },
+
+    // Live-Messwerte an/aus (aus = ESP32 liest den DSP gar nicht, kein Störgeräusch)
+    setLiveMeter(on) {
+        preferences.set(PREF_KEYS.liveMeter, on);
+        store.set({ liveMeter: on, meter: null });
+        transport.setMeterEnabled(on);
+    },
+
+    // Mittlerer Ausgangspegel L+R (dBFS) über seconds Sekunden, null ohne Messwerte.
+    // Schaltet die Messwerte dafür vorübergehend ein.
+    async measureOutputLevel(seconds) {
+        const powers = [];
+        const handler = data => powers.push(dbToPower(sumLevelsDb(data.Left, data.Right)));
+        transport.onMeter(handler);
+        await transport.setMeterEnabled(true);
+        await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+        await transport.setMeterEnabled(store.get().liveMeter); // zurück auf die Einstellung des Schalters
+        transport.offMeter(handler);
+        return powers.length ? meanPowerDb(powers) : null;
+    }
+};
+
+// -------------------------------------
+// Bluetooth -> Zustand
+// -------------------------------------
+transport.onStatus(connection => store.set({ connection }));
+transport.onReady(actions.loadSettings); // auch nach jedem Wiederverbinden
+transport.onMeter(meter => { if (store.get().liveMeter) store.set({ meter }); });
+transport.setMeterEnabled(store.get().liveMeter);
+
+// -------------------------------------
+// Darstellung starten
+// -------------------------------------
+const deps = { api, store, actions, transport };
+initConnection(deps);
+initMeter(deps);
+initGains(deps);
+const filters = initFilters(deps);
+initLimiter(deps);
+initMute(deps);
+initSystem(deps);
+initCompressor(deps);
+initDiagnosis(deps);
+initDiagBypass({ ...deps, filterChips: filters.chips });
+initNavigation(deps); // nach initFilters (Sprung-Chips)
+initHearingTest(deps);
+initCalibration(deps);
+
+// -------------------------------------
+// PWA: Service Worker (nur über https oder localhost)
+// -------------------------------------
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service Worker nicht registriert:', err));
+}

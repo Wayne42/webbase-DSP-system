@@ -4,7 +4,7 @@
  *              Befehle werden in Api.cpp ausgeführt (apiHandle()).
  * License:     GPL-3.0 License
  *
- * GATT-Service (UUIDs müssen zu web/transport.js passen):
+ * GATT-Service (UUIDs müssen zu BLE in web/js/config.js passen):
  *   Befehl   (write, verschlüsselt): JSON {"id": 7, "path": "/filter3", "args": {"freq3": 1000, ...}}
  *                                    max. 512 Bytes, lange Writes werden vom BLE-Stack zusammengesetzt
  *   Antwort  (notify):  JSON {"id": 7, "status": 200, "text": "..."} bzw. {"id": 7, "status": 200, "json": {...}}

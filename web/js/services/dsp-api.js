@@ -1,0 +1,50 @@
+// -------------------------------------
+// Fachliche Befehle an den ESP32 (eine Funktion pro Befehl in firmware/src/Api.cpp).
+// Die Darstellung ruft nur diese Funktionen auf und kennt das Bluetooth-Protokoll nicht.
+// Jede Funktion liefert ein Promise mit dem Antworttext des ESP32 (bzw. den Einstellungen).
+// -------------------------------------
+
+export function createDspApi(transport) {
+    const send = async (path, args) => (await transport.request(path, args)).text || '';
+
+    return {
+        // Alle gespeicherten Einstellungen + Diagnose-Bypass + Bandfrequenzen der Diagnose
+        async getSettings() {
+            return (await transport.request('/settings', {})).json;
+        },
+
+        // which = 'pre' | 'post'
+        setGain: (which, db) => send(`/${which}Gain`, { [`${which}Gain`]: db }),
+
+        // n = 1 ... FILTER_COUNT
+        setFilter: (n, { freq, gain, q, type }) =>
+            send(`/filter${n}`, { [`freq${n}`]: freq, [`gain${n}`]: gain, [`q${n}`]: q, [`type${n}`]: type }),
+        setFilterBypass: (n, bypassed) => send(`/bypassFilter${n}`, { [`bypass${n}`]: bypassed ? 1 : 0 }),
+
+        setMute: muted => send('/mute', { mute: muted ? 0 : 1 }), // Firmware: 0 = stumm, 1 = Ton an
+
+        setLimiter: ({ enabled, threshold }) => send('/limiter', { enabled: enabled ? 1 : 0, threshold }),
+
+        // bands = [{ expThreshold, threshold, ratio }] (4 Bänder)
+        setCompressor({ compEnabled, expEnabled, bands }) {
+            const args = { compEnabled: compEnabled ? 1 : 0, expEnabled: expEnabled ? 1 : 0 };
+            bands.forEach((band, b) => {
+                args[`exp${b + 1}`] = band.expThreshold;
+                args[`thr${b + 1}`] = band.threshold;
+                args[`ratio${b + 1}`] = band.ratio;
+            });
+            return send('/compressor', args);
+        },
+
+        applyAll: () => send('/applyAll', {}),
+
+        // bypass = { eq, comp, exp, limiter } (true/false), wird nicht gespeichert
+        setDiagBypass: bypass => send('/diagBypass', {
+            eq: bypass.eq ? 1 : 0, comp: bypass.comp ? 1 : 0, exp: bypass.exp ? 1 : 0, limiter: bypass.limiter ? 1 : 0
+        }),
+
+        // offset = null löscht die Kalibrierung
+        setCalibration: offset => send('/calibration',
+            offset === null ? { valid: 0 } : { valid: 1, offset: Number(offset.toFixed(1)) })
+    };
+}

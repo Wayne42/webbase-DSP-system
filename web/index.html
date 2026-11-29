@@ -29,7 +29,7 @@
             </button>
         </div>
 
-        <!-- Sprungnavigation innerhalb der Seite (wird in app.js um Filter 1–8 ergänzt) -->
+        <!-- Sprungnavigation innerhalb der Seite (js/ui/filters.js ergänzt Filter 1–8) -->
         <nav class="subnav" id="subnav">
             <a href="#sectionMeter" class="chip">Pegel</a>
             <a href="#sectionPre" class="chip">Pre</a>
@@ -47,7 +47,7 @@
              Einstellungen: gespeichert auf dem ESP32
              ======================= -->
         <div class="card system-card">
-            <!-- Bluetooth-Verbindung: sichtbar, solange keine Verbindung besteht (Logik in app.js) -->
+            <!-- Bluetooth-Verbindung: sichtbar, solange keine Verbindung besteht (js/ui/connection.js) -->
             <div class="ble-connect" id="bleConnectBox" hidden>
                 <div>
                     <strong>Mit dem ESP32 verbinden</strong>
@@ -110,7 +110,7 @@
 
         <!-- =======================
              Kompressor (WDRC) + Expander, 4 Bänder
-             Tabelle und Diagramm werden in app.js erzeugt
+             Tabelle und Diagramm: js/ui/compressor.js
              ======================= -->
         <section class="row">
             <div class="card" id="sectionComp">
@@ -161,7 +161,7 @@
         </section>
 
         <!-- =======================
-             Filter 1 … FILTER_COUNT (werden in app.js aus dem Template erzeugt)
+             Filter 1 … FILTER_COUNT (js/ui/filters.js erzeugt sie aus dem Template)
              ======================= -->
         <h2 class="section-title">Filter</h2>
         <section class="filter-grid" id="filterGrid"></section>
@@ -262,7 +262,7 @@
 
         <!-- =======================
              Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
-             Kennzahlen, Diagramme und Tabelle werden in app.js gefüllt
+             Kennzahlen, Diagramme und Tabelle: js/ui/diagnosis.js
              ======================= -->
         <section class="row">
             <div class="card" id="sectionRta">
@@ -361,7 +361,7 @@
 
     <!-- =======================
          Hörtest (in derselben Seite wie der Equalizer, damit die Bluetooth-
-         Verbindung beim Wechsel bestehen bleibt). Logik: hoertest.js
+         Verbindung beim Wechsel bestehen bleibt). Logik: js/ui/hearing-test.js
          ======================= -->
     <main class="page" id="viewHoertest" hidden>
         <section class="row row-3">
@@ -434,7 +434,7 @@
 
             <!-- =======================
                  3. Ergebnisse / manuelles Patchen
-                 Zeilen werden in hoertest.js aus #bandTemplate erzeugt
+                 Zeilen erzeugt js/ui/hearing-test.js aus #bandTemplate
                  ======================= -->
             <div class="card">
                 <h2><span class="step">3</span>Ergebnisse</h2>
@@ -485,7 +485,7 @@
     </main>
 
     <!-- =======================
-         Kalibrierung: Programm-Pegel (dBFS) <-> reale Lautstärke (dB SPL) per Mikrofon. Logik: calibrate.js
+         Kalibrierung: Programm-Pegel (dBFS) <-> reale Lautstärke (dB SPL) per Mikrofon. Logik: js/ui/calibration.js
          ======================= -->
     <main class="page" id="viewCalibration" hidden>
         <section class="row">
@@ -563,10 +563,7 @@
         </section>
     </main>
 
-    <script src="transport.js"></script>
-    <script src="app.js"></script>
-    <script src="hoertest.js"></script>
-    <script src="calibrate.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 
 </html>
