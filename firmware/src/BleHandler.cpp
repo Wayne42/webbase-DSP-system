@@ -12,6 +12,7 @@
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 #include "Api.h"
+#include "IO.h"
 
 static const size_t MAX_COMMAND_LENGTH = 512;
 static const uint8_t COMMAND_QUEUE_LENGTH = 4;
@@ -37,7 +38,10 @@ class ServerCallbacks : public NimBLEServerCallbacks
     void onConnect(NimBLEServer *server, ble_gap_conn_desc *desc) override
     {
         currentMtu = 23;
-        Serial.println("[BLE] Gerät verbunden");
+        Serial.printf("[BLE] Gerät verbunden (%u verbunden)\n", server->getConnectedCount());
+        // Weiter sichtbar bleiben, damit sich weitere Geräte verbinden können (z. B. wenn ein
+        // gekoppeltes Handy die Verbindung im Hintergrund hält). NimBLE erlaubt bis zu 3.
+        NimBLEDevice::startAdvertising();
     }
 
     void onDisconnect(NimBLEServer *server) override
@@ -139,6 +143,27 @@ static void sendResponse(int id, const ApiResult &result)
     notifyChunked(respCharacteristic, reinterpret_cast<const uint8_t *>(message.c_str()), message.length());
 }
 
+// Messwerte (Pegel + Diagnose) alle 250 ms senden, aber nur, wenn ein Gerät sie abonniert hat.
+// Ohne Abo wird der DSP gar nicht abgefragt.
+static void bleMeterLoop()
+{
+    auto *meter = globalData->getMeterPtr();
+    if (millis() - meter->getLastSend() < meter->getsendIntervall())
+    {
+        return;
+    }
+    meter->setLastSend(millis());
+
+    if (meterCharacteristic == nullptr || meterCharacteristic->getSubscribedCount() == 0)
+    {
+        return;
+    }
+    meter->refresh(); // einmal aus dem DSP lesen
+    uint8_t binary[GlobalData::Meter::BINARY_SIZE];
+    const size_t length = meter->getBinary(binary, sizeof(binary));
+    notifyChunked(meterCharacteristic, binary, length);
+}
+
 // -------------------------------------
 // Öffentliche Funktionen
 // -------------------------------------
@@ -191,23 +216,13 @@ void bleLoop()
         }
         const int id = request["id"] | -1;
         const String path = request["path"] | "";
-        JsonApiArgs args(request["args"].as<JsonObjectConst>());
+        ApiArgs args(request["args"].as<JsonObjectConst>());
 
         const ApiResult result = apiHandle(path, args);
         Serial.printf("[BLE] %s -> %d\n", path.c_str(), result.status);
         sendResponse(id, result);
     }
+
+    bleMeterLoop();
 }
 
-bool bleMeterSubscribed()
-{
-    return meterCharacteristic != nullptr && meterCharacteristic->getSubscribedCount() > 0;
-}
-
-void bleSendMeter(const uint8_t *data, size_t length)
-{
-    if (bleMeterSubscribed())
-    {
-        notifyChunked(meterCharacteristic, data, length);
-    }
-}

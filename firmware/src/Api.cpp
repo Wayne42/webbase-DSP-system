@@ -1,9 +1,9 @@
 /****************************************************************************
  * Filename:    Api.cpp
  * Description: Befehle der Weboberfläche (Mute, Filter, Gains, Limiter, Kompressor,
- *              Einstellungen, Diagnose-Bypass), unabhängig vom Übertragungsweg.
+ *              Einstellungen, Diagnose-Bypass). Sie kommen per Bluetooth an.
  *              Die Befehle setzen nur Werte und Änderungs-Flags; geschrieben wird der
- *              DSP in handleNewDatafromWebsite() aus loop().
+ *              DSP in applyChangesToDsp() aus loop().
  * License:     GPL-3.0 License
  ****************************************************************************/
 
@@ -12,14 +12,14 @@
 #include "DSPSignals.h"
 
 // -------------------------------------
-// JSON-Argumente (BLE)
+// Argumente (JSON-Objekt aus dem Bluetooth-Befehl)
 // -------------------------------------
-bool JsonApiArgs::has(const String &key) const
+bool ApiArgs::has(const String &key) const
 {
     return !obj[key].isNull();
 }
 
-String JsonApiArgs::get(const String &key) const
+String ApiArgs::get(const String &key) const
 {
     JsonVariantConst value = obj[key];
     if (value.isNull())
@@ -235,29 +235,6 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
 // -------------------------------------
 // Verteiler
 // -------------------------------------
-size_t apiRoutes(ApiRoute *routes, size_t maxRoutes)
-{
-    size_t count = 0;
-    auto add = [&](const String &path, bool isGet) {
-        if (count < maxRoutes)
-            routes[count++] = {path, isGet};
-    };
-    add("/mute", false);
-    for (uint8_t i = 1; i <= NUM_FILTERS; i++)
-    {
-        add("/filter" + String(i), false);
-        add("/bypassFilter" + String(i), false);
-    }
-    add("/preGain", false);
-    add("/postGain", false);
-    add("/limiter", false);
-    add("/compressor", false);
-    add("/settings", true);
-    add("/applyAll", false);
-    add("/diagBypass", false);
-    return count;
-}
-
 ApiResult apiHandle(const String &path, const ApiArgs &args)
 {
     if (path == "/mute")

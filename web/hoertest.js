@@ -89,7 +89,7 @@ function saveSetting(key, value) {
     } catch (err) { /* ignorieren */ }
 }
 
-// Sendet einen Befehl an den ESP32 (WLAN oder Bluetooth, siehe transport.js), gibt die Antwort als Promise zurück
+// Sendet einen Befehl an den ESP32 (Bluetooth, siehe transport.js), gibt die Antwort als Promise zurück
 async function postForm(path, data) {
     try {
         return await DspTransport.post(path, data);

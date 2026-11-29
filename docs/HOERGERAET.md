@@ -24,12 +24,12 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 
 ## Weitere Änderungen
 
-- **Einstellungen auf dem ESP32:** Sie liegen im NVS, bleiben also auch beim Hochladen der Weboberfläche erhalten. Nach dem Einschalten werden sie automatisch an den DSP gesendet, außerdem per Knopf „Alle an DSP senden“. Die Weboberfläche lädt alle Werte vom ESP32, damit es nur eine gültige Quelle gibt.
+- **Einstellungen auf dem ESP32:** Sie liegen im NVS, bleiben also auch beim Flashen neuer Firmware erhalten. Nach dem Einschalten werden sie automatisch an den DSP gesendet, außerdem per Knopf „Alle an DSP senden“. Die Weboberfläche lädt alle Werte vom ESP32, damit es nur eine gültige Quelle gibt.
 - **DSP-Adressen:** Jeder SigmaStudio-Export kann alle Adressen verschieben, auch die Safeload-Register. Deshalb nach jedem Export `firmware/include/DSPSignals.h` mit `dsp/ParamAddress.dat` abgleichen.
 - **Fehler behoben:** Neue Filterwerte heben den Bypass jetzt auch in der Firmware auf, nicht nur in der Oberfläche.
 - **Diagnose-Bypass:** In der Diagnose lassen sich EQ, Kompressor, Expander und Limiter einzeln oder alle zusammen umgehen, außerdem lässt sich die Anzeige anhalten. Der Bypass wird nicht gespeichert, damit ein vergessener Bypass nach einem Neustart weg ist.
-- **Neue Routen:** `/limiter`, `/compressor`, `/settings` (GET), `/applyAll`, `/diagBypass`.
-- **Bluetooth + App:** Alle Befehle gehen auch per Bluetooth (BLE, Gerät „DSP-Hoergeraet“, Kopplung mit PIN). Die Weboberfläche ist zusätzlich eine installierbare App (PWA) auf GitHub Pages, die per Bluetooth steuert. Grund: Eine App braucht HTTPS für Bluetooth und Mikrofon, und das kann der ESP32 nicht liefern. Die Bedienung per WLAN direkt vom ESP32 bleibt erhalten.
+- **Neue Befehle:** `/limiter`, `/compressor`, `/settings`, `/applyAll`, `/diagBypass` (alle in `firmware/src/Api.cpp`).
+- **Nur noch Bluetooth, kein WLAN:** Der ESP32 wird ausschließlich per Bluetooth gesteuert (BLE, Gerät „DSP-Hoergeraet“, Kopplung mit PIN). Die Weboberfläche liegt im Ordner `web/` und wird als installierbare App (PWA) auf GitHub Pages veröffentlicht. Grund: Bluetooth und Mikrofon brauchen im Browser HTTPS, das der ESP32 nicht liefern kann. Der WLAN-Teil (Webserver, Access Point, Dateisystem) wurde entfernt, damit das Programm einfacher und verständlicher wird.
 
 ## Offen
 

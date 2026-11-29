@@ -1,10 +1,10 @@
 /****************************************************************************
  * Filename:    BleHandler.h
  * Description: Steuerung per Bluetooth Low Energy (BLE, NimBLE).
- *              Gleiche Befehle wie per WLAN (apiHandle() in Api.cpp).
+ *              Befehle werden in Api.cpp ausgeführt (apiHandle()).
  * License:     GPL-3.0 License
  *
- * GATT-Service (UUIDs müssen zu data/transport.js passen):
+ * GATT-Service (UUIDs müssen zu web/transport.js passen):
  *   Befehl   (write, verschlüsselt): JSON {"id": 7, "path": "/filter3", "args": {"freq3": 1000, ...}}
  *                                    max. 512 Bytes, lange Writes werden vom BLE-Stack zusammengesetzt
  *   Antwort  (notify):  JSON {"id": 7, "status": 200, "text": "..."} bzw. {"id": 7, "status": 200, "json": {...}}
@@ -36,9 +36,7 @@
 #define BLE_REQUIRE_PAIRING 1
 #endif
 
-void setupBle();                 // in setup() aufrufen
-void bleLoop();                  // in loop() aufrufen: Befehle abarbeiten
-bool bleMeterSubscribed();       // true, wenn ein Gerät die Messwerte abonniert hat
-void bleSendMeter(const uint8_t *data, size_t length);
+void setupBle(); // in setup() aufrufen
+void bleLoop();  // in loop() aufrufen: Befehle abarbeiten, Messwerte senden
 
 #endif

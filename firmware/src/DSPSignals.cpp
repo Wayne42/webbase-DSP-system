@@ -13,7 +13,7 @@
 SPISettings spiSettings(2000000, MSBFIRST, SPI_MODE3);
 
 // Check for Updates an Write to DSP Register
-void handleNewDatafromWebsite()
+void applyChangesToDsp()
 {
 
     if (globalData != nullptr)
@@ -38,7 +38,7 @@ void handleNewDatafromWebsite()
         else
         {
             // Serverbekommt davon nichts mit
-            Serial.println("Ptr_mute1 is null from handleNewDatafromWebsite");
+            Serial.println("Ptr_mute1 is null from applyChangesToDsp");
         }
         // Check all Filters
         for (uint8_t i = 0; i < NUM_FILTERS; i++)
@@ -51,7 +51,7 @@ void handleNewDatafromWebsite()
             else
             {
                 // Serverbekommt davon nichts mit
-                Serial.println("Filter" + String(i + 1) + " Ptr is null from handleNewDatafromWebsite");
+                Serial.println("Filter" + String(i + 1) + " Ptr is null from applyChangesToDsp");
             }
         }
 
@@ -69,7 +69,7 @@ void handleNewDatafromWebsite()
         else
         {
             // Serverbekommt davon nichts mit
-            Serial.println("preGain Ptr is null from handleNewDatafromWebsite");
+            Serial.println("preGain Ptr is null from applyChangesToDsp");
         }
 
         // Check PostGain
@@ -86,7 +86,7 @@ void handleNewDatafromWebsite()
         else
         {
             // Serverbekommt davon nichts mit
-            Serial.println("PostGain Ptr is null from handleNewDatafromWebsite");
+            Serial.println("PostGain Ptr is null from applyChangesToDsp");
         }
 
         // Check Limiter
@@ -103,7 +103,7 @@ void handleNewDatafromWebsite()
         }
         else
         {
-            Serial.println("Limiter Ptr is null from handleNewDatafromWebsite");
+            Serial.println("Limiter Ptr is null from applyChangesToDsp");
         }
 
         // Check Compressor
@@ -118,7 +118,7 @@ void handleNewDatafromWebsite()
     }
     else
     {
-        Serial.println("globalData is null from handleNewDatafromWebsite");
+        Serial.println("globalData is null from applyChangesToDsp");
         // Server send fehlt -->
     }
 }

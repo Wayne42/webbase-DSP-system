@@ -9,38 +9,17 @@
 #ifndef IO_H
 #define IO_H
 
-#include <SPIFFS.h>
-#include <memory>
-#include <ArduinoJson.h>
-#include <WiFi.h>
-#include <ESPmDNS.h>
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <stdint.h>
-// #include "DSPSignals.h"
 
-#define PATH_CONFIG "/config.json"
-#define JSON_KEY_SSID "ssid"
-#define JSON_KEY_PW "password"
-#define JSON_KEY_WIFICHANNEL "wifi-channel"
-#define JSON_KEY_WIFICLIENTS "wifi-clients"
-#define JSON_KEY_WIFIHIDDEN "wifi-hidden"
-#define JSON_KEY_MDNS "mdns"
-#define JSON_KEY_IP "ip"
-#define JSON_KEY_IPGATEWAY "ip-gateway"
-#define JSON_KEY_SUBNETMASK "subnetmask"
-#define PATH_HTML_INDEX "/index.html"
-#define PATH_CSS_MAIN "/main.css"
-#define PATH_JS_APP "/app.js"
-#define PATH_HTML_HEARINGTEST "/hoertest.html"
-#define PATH_JS_HEARINGTEST "/hoertest.js"
-#define PATH_JS_TRANSPORT "/transport.js" // Übertragungsweg (WLAN oder Bluetooth) für app.js und hoertest.js
 #define DSP_SAMPLINGFREQ 96000
 #define DSP_SAMPLING_T 11 // 10,4 µs ist die Periodendauer von der Samplingfrequnez
 
-#define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in data/app.js passen)
+#define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in web/app.js passen)
 #define DSP_ADDR_UNASSIGNED 0   // Platzhalter für noch nicht vergebene DSP-Adressen (0 = Stack, wird nie beschrieben)
 #define FILTER_PARAMETER_COUNT 5 // B2, B1, B0, A2, A1 liegen hintereinander im DSP-Speicher
-#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_FREQUENCIES in data/app.js passen
+#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/app.js passen
 #define RTA_DB_MIN -120.0f       // Untergrenze der Diagnose-Pegel (Stille / -inf wird hierauf begrenzt)
 #define RTA_DB_MAX 24.0f         // Obergrenze der Diagnose-Pegel
 
@@ -186,13 +165,9 @@ public:
         void readRtaFrequencies(float freqs[4][NUM_RTA_BANDS]);
         float getLdB();
         float getRdB();
-        char const *checkInfinityOrNaN(float value);
 
-        String getDataForWebsocket(); // refresh() + getJson()
-
-        // Messwerte einmal aus dem DSP lesen, danach für WLAN und Bluetooth aufbereiten
+        // Messwerte einmal aus dem DSP lesen (danach getBinary() für Bluetooth)
         void refresh();
-        String getJson();
         // Kompaktes Binärformat für Bluetooth (BLE), 73 Bytes, int16 little-endian in 0,1 dB:
         // [0] Version = 1, Left, Right, GainPre, GainPost, preL[8], preR[8], postL[8], postR[8]
         // -32768 = kein Wert (Stille / ungültig). Gibt die Länge zurück (0 = Puffer zu klein).
@@ -484,19 +459,14 @@ private:
     Compressor compressor;
 };
 
-// Einstellungen dauerhaft auf dem ESP32 speichern (NVS, bleibt auch bei "uploadfs" erhalten)
+// Einstellungen dauerhaft auf dem ESP32 speichern (NVS = interner Speicher, bleibt beim Flashen erhalten)
 void settingsLoad();                       // beim Start: gespeicherte Werte in GlobalData laden
-void settingsMarkChanged();                // nach jeder Änderung von der Website aufrufen (speichert verzögert)
+void settingsMarkChanged();                // nach jeder Änderung aufrufen (speichert verzögert)
 void settingsLoop();                       // in loop(): verzögertes Speichern + Übertragung nach dem Start
 void settingsApplyAllToDsp();              // alle Werte (erneut) an den DSP senden
-void settingsToJson(JsonDocument &doc);    // aktueller Stand für GET /settings
+void settingsToJson(JsonDocument &doc);    // aktueller Stand für den Befehl /settings
 
 extern GlobalData *globalData; // Declare a pointer to the GlobalData class to access global data
 
-void mountSPIFFS(void);
-
-void setupAccesPoint(void);
-std::unique_ptr<char[]> fileHandlerReadSPIFFS(const String &path);
-String readFromJSON(const String &path, const String &jsonKey);
 
 #endif

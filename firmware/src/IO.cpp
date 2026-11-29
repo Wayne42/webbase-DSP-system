@@ -175,16 +175,6 @@ void GlobalData::Meter::updateRtaValues()
     readRtaBands(dspAdressRtaPostR, rtaPostR);
 }
 
-// Bandpegel als JSON-Array, auf 0,1 dB gerundet (hält die WebSocket-Nachricht klein)
-static void addRtaArray(JsonObject parent, const char *key, const float *values)
-{
-    JsonArray array = parent[key].to<JsonArray>();
-    for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
-    {
-        array.add(roundf(values[band] * 10.0f) / 10.0f);
-    }
-}
-
 float GlobalData::Meter::getLdB()
 {
     return MeterLdB;
@@ -194,26 +184,6 @@ float GlobalData::Meter::getRdB()
 
     return MeterRdB;
 };
-
-char const *GlobalData::Meter::checkInfinityOrNaN(float value)
-{
-    if (isnan(value))
-    {
-        return "NaN";
-    }
-    else if (isinf(value))
-    {
-        return "inf";
-    }
-    else
-        return nullptr;
-}
-
-String GlobalData::Meter::getDataForWebsocket()
-{
-    refresh();
-    return getJson();
-}
 
 void GlobalData::Meter::refresh()
 {
@@ -256,49 +226,6 @@ size_t GlobalData::Meter::getBinary(uint8_t *buffer, size_t capacity)
     return p - buffer;
 }
 
-String GlobalData::Meter::getJson()
-{
-    JsonDocument meterDoc;
-    // Check infinity Or NaN with NullPointer for R
-    if (const char *result = checkInfinityOrNaN(MeterLdB))
-    {
-        meterDoc["Left"] = result;
-    }
-    else
-    {
-        meterDoc["Left"] = MeterLdB;
-    }
-    // Check infinity Or NaN with NullPointer for R
-    if (const char *result = checkInfinityOrNaN(MeterRdB))
-    {
-        meterDoc["Right"] = result;
-    }
-    else
-    {
-        meterDoc["Right"] = MeterRdB;
-    }
-
-    // Diagnose: Mehrband-Pegel vorher/nachher (gelesen in refresh())
-    JsonObject rta = meterDoc["Rta"].to<JsonObject>();
-    addRtaArray(rta, "preL", rtaPreL);
-    addRtaArray(rta, "preR", rtaPreR);
-    addRtaArray(rta, "postL", rtaPostL);
-    addRtaArray(rta, "postR", rtaPostR);
-
-    // Aktuelle Pre-/PostGain-Werte, damit die Weboberfläche sie aus der Differenz herausrechnen kann
-    auto *gainPre = globalData->getGainPrePtr();
-    auto *gainPost = globalData->getGainPostPtr();
-    if (gainPre != nullptr && gainPost != nullptr)
-    {
-        JsonObject gains = meterDoc["Gains"].to<JsonObject>();
-        gains["pre"] = gainPre->getGaindB();
-        gains["post"] = gainPost->getGaindB();
-    }
-
-    String stringJsonMeter;
-    serializeJson(meterDoc, stringJsonMeter);
-    return stringJsonMeter;
-}
 // Mute Methoden Implementierungen
 bool GlobalData::Mute::getHasChanged() const { return hasChanged; }
 void GlobalData::Mute::setHasChanged(bool value) { hasChanged = value; }
@@ -675,136 +602,4 @@ GlobalData::Limiter *GlobalData::getLimiterPtr()
 GlobalData::Compressor *GlobalData::getCompressorPtr()
 {
     return &compressor;
-}
-
-// Mount SPIFFS
-void mountSPIFFS(void)
-{
-    if (!SPIFFS.begin(true))
-    {
-        Serial.println("Fehler beim Mounten des SPIFFS-Dateisystems");
-        return;
-    }
-}
-
-// Set ESP 32 as Access Point
-void setupAccesPoint(void)
-{
-    // get the SSID and password from the JSON config file
-    String ssid = readFromJSON(PATH_CONFIG, JSON_KEY_SSID);
-    String password = readFromJSON(PATH_CONFIG, JSON_KEY_PW);
-    // get static IP from JSON File
-    String stringIP = readFromJSON(PATH_CONFIG, JSON_KEY_IP);
-    String stringIPGateway = readFromJSON(PATH_CONFIG, JSON_KEY_IPGATEWAY);
-    String stringSubnetmask = readFromJSON(PATH_CONFIG, JSON_KEY_SUBNETMASK);
-    String wifiChannels = readFromJSON(PATH_CONFIG, JSON_KEY_WIFICHANNEL);
-    String wifiClients = readFromJSON(PATH_CONFIG, JSON_KEY_WIFICLIENTS);
-    String wifiHidden = readFromJSON(PATH_CONFIG, JSON_KEY_WIFIHIDDEN);
-
-    // need this IP object for WiFi.softAPConfig
-    IPAddress ip,
-        ipGateway, subnetmask;
-
-    // Use the IPAddress function to get an IPAdress object from a string
-    if (!ip.fromString(stringIP))
-    {
-        Serial.println("Fehler beim Parsen des IP Strings von der JSON Datai");
-        return;
-    }
-
-    if (!ipGateway.fromString(stringIPGateway))
-    {
-        Serial.println("Fehler beim Parsen des IP Gateway Strings von der JSON Datai");
-        return;
-    }
-
-    if (!subnetmask.fromString(stringSubnetmask))
-    {
-        Serial.println("Fehler beim Parsen des Subnetmask Strings von der JSON Datai");
-        return;
-    }
-
-    // configurate the static IP
-    WiFi.softAPConfig(ip, ipGateway, subnetmask);
-
-    // check Acces Point
-    if (!WiFi.softAP(ssid, password, wifiChannels.toInt(), wifiHidden.toInt(), wifiClients.toInt()))
-    {
-        Serial.println("Fehler beim Starten des Access Points");
-        return; // terminate function
-    }
-
-    // Print
-    Serial.print("IP-Adresse: ");
-    Serial.println(WiFi.softAPIP());
-
-    // get the mDNS name from the JSON config file
-    String mdnsName = readFromJSON(PATH_CONFIG, JSON_KEY_MDNS);
-    if (!MDNS.begin(mdnsName)) // Set mDNS name to esp32.local and start mDNS responder and check
-    {
-        Serial.println("Fehler beim Starten von mDNS");
-        return;
-    }
-    Serial.println("mDNS gestartet: " + mdnsName + ".local"); // Print mDNS name
-}
-
-// Read file from SPIFFS and return a unique pointer to the data
-std::unique_ptr<char[]> fileHandlerReadSPIFFS(const String &path)
-{
-    // oppen file for reading
-    File file = SPIFFS.open(path, "r");
-    if (!file)
-    {
-        return nullptr; // null pointer if file not found
-    }
-
-    size_t fileSize = file.size(); // get file size
-
-    // allocate memory for the buffer as a unique pointer named buffer with keyword new as char array
-    std::unique_ptr<char[]> buffer(new char[fileSize + 1]); //+1 for null termination
-    if (!buffer)                                            // check allocation
-    {
-        Serial.println("Fehler: Memory allokation fehlgeschlagen. (FileHandlerReadSPIFFS buffer)");
-        file.close();
-        return nullptr; // null pointer if memory allocation fails
-    }
-
-    file.readBytes(buffer.get(), fileSize); // read file content into buffer
-    buffer[fileSize] = '\0';                // add null termination
-
-    file.close();  // close file
-    return buffer; // return unique pointer to buffer with file content
-}
-
-// Read JSON file from SPIFFS
-// Problem: you can only read string not efficient when only integers needed
-String readFromJSON(const String &path, const String &jsonKey)
-{
-    std::unique_ptr<char[]> data = fileHandlerReadSPIFFS(path); // get pointer to the file data
-
-    if (!data) // check if file was read successfully
-    {
-        Serial.println("Fehler: Json-File konnte nicht gelesen werden.(nullptr)");
-        return ""; // return empty string if file not found
-    }
-
-    // jsonDoc is a JsonDocument object that will be used to parse the JSON data
-    JsonDocument jsonDoc;
-
-    // Parse the JSON data from the file into the jsonDoc object
-    DeserializationError error = deserializeJson(jsonDoc, data.get());
-    if (error)
-    {
-        Serial.print("Fehler beim Parsen von JSON: ");
-        Serial.println(error.c_str()); // print error message from jsonDoc library
-        return "";
-    }
-
-    // Data from jsonDOC have null termination
-    // get the value associated with the specified key from the JSON document and convert it to a String
-    String jsonString = jsonDoc[jsonKey.c_str()].as<String>();
-
-    // Serial.println(jsonString);
-
-    return jsonString;
 }

@@ -101,7 +101,7 @@ namespace DSPAddresses
     // Diagnose: Mehrband-Pegel (Level Detector Designer, 8 Bandpässe, Frequenzen in SigmaStudio einstellbar)
     // Adresse von _RTA_Out_0, die Bänder 1...7 liegen direkt dahinter (+1 ... +7).
     // Die Bandpass-Koeffizienten liegen direkt davor: Band n = B2, B1, B0, A2, A1 ab (_RTA_Out_0 - 40 + 5 * n).
-    // Daraus berechnet die Firmware die Mittenfrequenzen (GET /settings -> "rtaFreqs").
+    // Daraus berechnet die Firmware die Mittenfrequenzen (Befehl /settings -> "rtaFreqs").
     constexpr uint16_t Rta_PreL = 143;   // "Left_Before"  (LevelDetGrowS3004), direkt nach dem Eingang L
     constexpr uint16_t Rta_PreR = 215;   // "Right_Before" (LevelDetGrowS3005), direkt nach dem Eingang R
     constexpr uint16_t Rta_PostL = 938;  // "Left_After"   (LevelDetGrowS3001), nach Ch1_Mute
@@ -109,7 +109,8 @@ namespace DSPAddresses
 
 }
 
-void handleNewDatafromWebsite();
+// Schreibt alle geänderten Werte (Flags hasChanged) in den DSP. Aus loop() aufrufen.
+void applyChangesToDsp();
 void handleFilterUpdate(GlobalData::Filter &filter, uint8_t filterNumber);
 void calculateFilterCoefficients(GlobalData::Filter &filter);
 void dspWriteRegister_8_24(uint16_t const address, float const data);

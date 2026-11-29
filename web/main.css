@@ -1,131 +1,487 @@
 /* ===========================
-   Grundlegende Layout-Einstellungen
+   Farben & Grundwerte
    =========================== */
+:root {
+    --bg: #f2f4f7;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #6b7785;
+    --border: #dde2e8;
+    --accent: #1f9d55;
+    --accent-hover: #188046;
+    --accent-soft: #e3f4ea;
+    --danger: #d64545;
+    --danger-soft: #fbe9e9;
+    --neutral: #6c757d;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(16, 24, 40, 0.08), 0 1px 2px rgba(16, 24, 40, 0.04);
+    --header-h: 104px; /* Höhe Topbar + Sprungnavigation, für Anker-Sprünge */
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* hidden-Attribut gilt immer, auch bei Elementen mit display: flex/grid (z. B. Ansichten, Sprungnavigation) */
+[hidden] {
+    display: none !important;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
 body {
-    font-family: Arial, sans-serif;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
     margin: 0;
-    padding: 20px;
-    background-color: #f4f4f4;
-    box-sizing: border-box;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--bg);
 }
 
-select {
-    width: 100%;
-    padding: 8px;
-    margin: 5px 0 10px 0;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    background-color: white;
-    font-size: 14px;
-    box-sizing: border-box;
+h2 {
+    font-size: 17px;
+    margin: 0 0 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.container h1 {
-    font-size: 20px;
-    margin: 0 0 10px 0;
-    line-height: 1.2;
-}
 
 /* ===========================
-   Container-System
+   Topbar + Navigation
    =========================== */
-.container-wrapper {
-    display: flex;
-    justify-content: center;
-    gap: 40px;
-    flex-wrap: wrap;
-    max-width: 100%;
-    align-items: stretch;
-    /* sorgt dafür, dass alle Container gleich hoch sind */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
 }
 
-.container {
-    flex: 1 1 150px;
-    /* gleichmäßige, flexible Breite */
+.topbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 16px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.brand {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    height: 100%;
+}
+
+.tab {
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+}
+
+.tab:hover {
+    color: var(--text);
+}
+
+.tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+}
+
+/* Verbindungsstatus (Bluetooth) */
+.conn {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 4px 10px;
+    cursor: default;
+}
+
+/* Bluetooth: Tippen verbindet */
+.conn.is-clickable {
+    cursor: pointer;
+    color: var(--text);
+    border-color: var(--border);
+}
+
+.conn.is-clickable:hover {
+    border-color: var(--neutral);
+}
+
+.conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f0b429;
+}
+
+.conn[data-state="ok"] .conn-dot {
+    background: var(--accent);
+}
+
+.conn[data-state="error"] .conn-dot {
+    background: var(--danger);
+}
+
+/* Sprungnavigation innerhalb einer Seite */
+.subnav {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.subnav::-webkit-scrollbar {
+    display: none;
+}
+
+.chip {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.chip:hover {
+    border-color: var(--accent);
+}
+
+.chip.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.chip.is-bypassed:not(.active),
+.chip.is-diag-bypassed:not(.active) {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+
+/* ===========================
+   Seitenlayout
+   =========================== */
+.page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.row-3 {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+}
+
+.filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.section-title {
+    margin: 24px 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    text-align: center;
-    background-color: white;
-    padding: 20px;
-    border-radius: 10px;
-    box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
-    min-width: 120px;
-    width: 100%;
-    max-width: 350px;
-    box-sizing: border-box;
-    justify-content: space-between;
-    /* gleicht Innenhöhe besser aus */
+    scroll-margin-top: calc(var(--header-h) + 12px);
+    transition: opacity 0.2s;
 }
 
-/* Speziell für Mute-Container */
-.mute-container {
-    flex: 0 0 auto;
-    /* verhindert flex-grow und flex-shrink */
-    max-width: 120px;
-    /* maximale Breite */
-    width: auto;
-    /* natürliche Breite */
-    min-width: unset;
+.card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
 }
+
+.card-head h2 {
+    margin: 0;
+}
+
+.filter-card.is-bypassed {
+    opacity: 0.6;
+}
+
+/* Limiter aus: Grenze ausgegraut */
+.gain-control.is-off {
+    opacity: 0.45;
+}
+
+.footnote {
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+}
+
 
 /* ===========================
    Formularelemente
    =========================== */
 label {
-    text-align: left;
-    font-weight: bold;
-    margin: 10px 0 5px 0;
-    color: #333;
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 10px 0 4px;
+}
+
+input[type="text"],
+select {
+    width: 100%;
+    padding: 9px 10px;
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+}
+
+input[type="text"]:focus,
+select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+input[type="range"] {
+    width: 100%;
+    margin: 8px 0;
+    accent-color: var(--accent);
+}
+
+/* Eingabefeld mit Einheit rechts */
+.field {
+    position: relative;
+}
+
+.field-unit input {
+    padding-right: 34px;
+}
+
+.unit {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 0.8fr;
+    gap: 8px;
+}
+
+.gain-control {
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 12px;
+    align-items: center;
+}
+
+.label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.value-badge {
+    font-weight: 700;
     font-size: 14px;
 }
 
-input {
-    padding: 10px;
-    margin: 10px 0;
-    width: 100%;
-    border-radius: 5px;
-    border: 1px solid #ccc;
-    box-sizing: border-box;
-}
-
-button {
-    margin-top: 20px;
-    padding: 10px 20px;
+/* Buttons */
+.btn {
+    margin-top: 14px;
+    padding: 10px 16px;
     border: none;
-    border-radius: 5px;
-    background-color: #28a745;
-    color: white;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
     cursor: pointer;
 }
 
-button:hover {
-    background-color: #218838;
+.btn:hover {
+    background: var(--accent-hover);
 }
 
-/* ===========================
-   Ausgabebereich (z.B. Debug-Text)
-   =========================== */
-.outputText {
-    font-size: 10px;
-    margin-top: 10px;
-    font-weight: bold;
-    color: #333;
+.btn-secondary {
+    background: var(--neutral);
 }
 
+.btn-secondary:hover {
+    background: #5a6268;
+}
+
+button:disabled,
+button:disabled:hover {
+    background: #c3c8ce;
+    cursor: not-allowed;
+}
+
+.btn-row {
+    display: flex;
+    gap: 8px;
+}
+
+.btn-row .btn {
+    flex: 1;
+    margin-top: 8px;
+}
+
+.toggle-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.toggle-btn:hover {
+    border-color: var(--neutral);
+}
+
+.toggle-btn.active {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+}
+
+.link-btn {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--danger);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* Statuszeile unter Karten */
+.status {
+    min-height: 1.2em;
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-word;
+}
+
+.status[data-type="ok"] {
+    color: var(--accent);
+}
+
+.status[data-type="error"] {
+    color: var(--danger);
+}
+
+/* Hinweis, z. B. vorübergehender Diagnose-Bypass */
+.status[data-type="warn"] {
+    color: #a15c07;
+    font-weight: 600;
+}
+
+.status:empty {
+    display: none;
+}
+
+.hint {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 12px;
+    line-height: 1.45;
+}
+
+.muted {
+    color: var(--muted);
+    margin: 0;
+}
+
+kbd {
+    font-family: inherit;
+    font-size: 12px;
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--bg);
+}
+
+
 /* ===========================
-   Mute-Switch (Toggle)
+   Mute-Switch
    =========================== */
+.switch-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.switch-row label {
+    margin: 0;
+    font-size: 15px;
+    color: var(--text);
+}
+
 .switch {
     position: relative;
-    display: block;
-    width: 40px;
-    height: 20px;
-    margin: 20px auto;
-    /* horizontale Zentrierung */
+    display: inline-block;
+    width: 44px;
+    height: 24px;
 }
 
 .switch input {
@@ -136,151 +492,736 @@ button:hover {
 
 .slider {
     position: absolute;
+    inset: 0;
     cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: #ccc;
-    transition: 0.4s;
-    border-radius: 20px;
+    background: #c3c8ce;
+    border-radius: 24px;
+    transition: 0.2s;
 }
 
 .slider:before {
-    position: absolute;
     content: "";
-    height: 16px;
-    width: 16px;
-    left: 2px;
-    bottom: 2px;
-    background-color: white;
-    transition: 0.4s;
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
     border-radius: 50%;
+    transition: 0.2s;
 }
 
-input:checked+.slider {
-    background-color: #dc3545;
+input:checked + .slider {
+    background: var(--danger);
 }
 
-input:checked+.slider:before {
+input:checked + .slider:before {
     transform: translateX(20px);
 }
 
+
 /* ===========================
-   Input "LED"
+   Pegel-LEDs
    =========================== */
-/* LED-Container wie Input, horizontal + vertikal zentriert */
 .led-container {
     display: flex;
-    justify-content: center;
+    justify-content: space-around;
     align-items: center;
-    gap: 30px;
-    /* Abstand zwischen L und R */
-    margin: 10px 0 0 0;
-    width: 100%;
-    /* volle Breite */
+    flex: 1;
+    padding: 8px 0;
 }
-
-#outputSignalLeds {
-    margin: 0% 0;
-    padding: 0;
-}
-
 
 .led-unit {
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 6px;
 }
 
-/* LED (Kreis) */
 .led {
-    width: 10px;
-    height: 10px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
-    background-color: gray;
-    box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+    background: #b8bec5;
+    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.3);
 }
 
 .led.green {
-    background-color: #28a745;
+    background: #28a745;
     box-shadow: 0 0 8px #28a745;
 }
 
 .led.yellow {
-    background-color: #e7f708;
-    box-shadow: 0 0 8px #e7f708;
+    background: #e7d808;
+    box-shadow: 0 0 8px #e7d808;
 }
 
-
 .led.red {
-    background-color: #dc3545;
-    box-shadow: 0 0 8px #dc3545;
+    background: var(--danger);
+    box-shadow: 0 0 8px var(--danger);
 }
 
 .led.black {
-    background-color: #000000;
-    box-shadow: 0 0 8px #000000;
+    background: #000;
 }
+
+.led-label {
+    font-weight: 700;
+}
+
+.led-value {
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
 
 /* ===========================
-   Filter-Header mit Bypass-Button
+   Hörtest
    =========================== */
-.filter-header {
-    display: flex;
-    justify-content: space-between;
+.step {
+    display: inline-flex;
     align-items: center;
-    margin-bottom: 10px;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
 }
 
-.filter-header h1 {
-    font-size: 20px;
+.test-display {
+    text-align: center;
+    padding: 12px 0;
+}
+
+.big-value {
+    font-size: 32px;
+    font-weight: 700;
     margin: 0;
+}
+
+.level-bar {
+    width: 100%;
+    height: 12px;
+    background: #e9ecef;
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+
+.level-bar-fill {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #28a745, #e7f708, #dc3545);
+}
+
+.heard-btn {
+    font-size: 18px;
+    padding: 20px;
+}
+
+.band-row {
+    border-bottom: 1px solid var(--border);
+    padding: 6px 0;
+}
+
+.band-row:last-child {
+    border-bottom: none;
+}
+
+.band-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.band-freq {
+    font-weight: 700;
+    width: 64px;
+}
+
+.band-value {
+    flex: 1;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.band-gain {
+    color: var(--accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.band-row input[type="range"] {
+    margin: 4px 0 0;
+}
+
+.play-btn {
+    width: 32px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: var(--neutral);
+    color: #fff;
+    cursor: pointer;
+}
+
+.play-btn.active {
+    background: var(--danger);
+}
+
+.dsp-toggle,
+.dsp-toggle:hover {
+    background: var(--neutral);
+}
+
+.dsp-toggle.active {
+    background: var(--accent);
+}
+
+
+/* ===========================
+   Einstellungen (gespeichert auf dem ESP32)
+   =========================== */
+.system-card {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+}
+
+.system-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+
+.system-text {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+    flex: 1 1 280px;
+}
+
+.system-text strong {
+    color: var(--text);
+}
+
+.system-btn {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+/* Bluetooth verbinden: gut sichtbar, solange keine Verbindung besteht */
+.ble-connect {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+}
+
+.ble-connect .system-text {
+    margin-top: 4px;
+}
+
+.ble-connect.is-unsupported {
+    background: var(--danger-soft);
+}
+
+
+/* ===========================
+   Kompressor & Expander
+   =========================== */
+#sectionComp {
+    position: relative; /* Bezug für den Tooltip */
+    min-width: 0;
+    /* Bandfarben: Kategorien 1–4 in fester Reihenfolge */
+    --comp-1: #257de0;
+    --comp-2: #f47230;
+    --comp-3: #00b894;
+    --comp-4: #f2a600;
+    --rta-grid: #e7e7e7;
+}
+
+.comp-switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin-bottom: 12px;
+}
+
+.comp-switches .switch-row {
+    gap: 12px;
+}
+
+.comp-table-wrap {
+    overflow-x: auto;
+}
+
+.comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.comp-table th,
+.comp-table td {
+    padding: 4px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.comp-table thead th {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.comp-table thead th span {
+    display: block;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.comp-table tbody th {
+    font-weight: 400;
+    color: var(--muted);
+    white-space: nowrap;
+    padding-right: 10px;
+}
+
+.comp-table td {
+    min-width: 96px;
+}
+
+.comp-table input:disabled {
+    opacity: 0.45;
+}
+
+.comp-actions {
+    margin-top: 8px;
+}
+
+.comp-actions .link-btn {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.comp-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.comp-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.comp-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+}
+
+.comp-legend .comp-swatch {
+    margin-right: 0;
+}
+
+.comp-swatch-1 { background: var(--comp-1); }
+.comp-swatch-2 { background: var(--comp-2); }
+.comp-swatch-3 { background: var(--comp-3); }
+.comp-swatch-4 { background: var(--comp-4); }
+
+.comp-chart .comp-line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.comp-chart .comp-line-1 { stroke: var(--comp-1); }
+.comp-chart .comp-line-2 { stroke: var(--comp-2); }
+.comp-chart .comp-line-3 { stroke: var(--comp-3); }
+.comp-chart .comp-line-4 { stroke: var(--comp-4); }
+
+/* 1:1-Bezugslinie (keine Veränderung) */
+.comp-chart .comp-ref {
+    stroke: #c2c2c2;
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+}
+
+.comp-chart .comp-cross {
+    stroke: #9aa3ad;
+    stroke-width: 1;
+}
+
+.comp-chart .hit:hover {
+    fill: transparent;
+}
+
+
+/* ===========================
+   Diagnose: Pegel pro Band
+   =========================== */
+#sectionRta {
+    position: relative; /* Bezug für den Tooltip */
+    min-width: 0;       /* Grid-Element darf schmaler als Tabelle/Diagramm werden */
+    --rta-pre: #84b9f3;   /* vorher: helles Blau (gleicher Farbton, heller) */
+    --rta-post: #1b64be;  /* nachher: dunkles Blau */
+    --rta-up: #257de0;    /* Anhebung */
+    --rta-down: #ec4647;  /* Absenkung */
+    --rta-grid: #e7e7e7;
+    --rta-axis: #c2c2c2;
+    --rta-connector: #b8c0c9;
+}
+
+/* Kanalwahl: aktive Auswahl neutral statt rot (rot = Bypass) */
+.rta-channel {
+    display: flex;
+    gap: 4px;
+}
+
+.rta-channel .toggle-btn.active {
+    background: var(--text);
+    border-color: var(--text);
+}
+
+/* Diagnose-Bypass: Knöpfe zum vorübergehenden Umgehen */
+.rta-bypass {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+}
+
+.rta-bypass-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.rta-bypass-label small {
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.rta-bypass-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.rta-bypass-buttons .toggle-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.rta-bypass-sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--border);
+}
+
+.rta-bypass .status {
+    margin-top: 6px;
+}
+
+/* Anzeige angehalten: Diagramme leicht gedimmt */
+#sectionRta.is-frozen .rta-chart,
+#sectionRta.is-frozen .rta-stats {
+    opacity: 0.6;
+}
+
+.rta-links {
+    display: flex;
+    gap: 16px;
+}
+
+/* Kennzahlen */
+.rta-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.rta-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    min-width: 0;
+}
+
+.rta-stat-label {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rta-stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rta-stat-note {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Diagramm-Abschnitte mit Überschrift + Legende in einer Zeile */
+.rta-panel {
+    margin-top: 12px;
+}
+
+.rta-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin-bottom: 8px;
+}
+
+.rta-panel-head .rta-subtitle {
+    margin: 0;
+}
+
+.rta-subtitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 14px 0 4px;
+}
+
+.rta-legend {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.rta-legend span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rta-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+
+.rta-swatch.rta-up { background: var(--rta-up); }
+.rta-swatch.rta-down { background: var(--rta-down); }
+
+.rta-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.rta-dot-pre { background: var(--rta-pre); }
+.rta-dot-post { background: var(--rta-post); }
+
+/* Diagramme (auch vom Kompressor-Diagramm genutzt) */
+.rta-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.rta-chart text {
+    font-size: 11px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-chart .rta-band-label {
+    fill: var(--text);
+}
+
+.rta-chart .grid { stroke: var(--rta-grid); stroke-width: 1; }
+.rta-chart .axis { stroke: var(--rta-axis); stroke-width: 1; }
+.rta-chart .hit { fill: transparent; cursor: default; }
+
+/* Spalte des Bands unter dem Mauszeiger leicht hervorheben */
+.rta-chart .rta-column { fill: transparent; transition: fill 0.15s; }
+.rta-chart .rta-column.active { fill: rgba(31, 41, 51, 0.05); }
+
+/* Hantel: Verbindung + zwei Punkte mit hellem Ring (bleiben unterscheidbar, wenn sie sich überlappen) */
+.rta-chart .rta-connector {
+    fill: none;
+    stroke: var(--rta-connector);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.rta-chart .rta-pre,
+.rta-chart .rta-post {
+    stroke: var(--card);
+    stroke-width: 2;
+}
+
+.rta-chart .rta-pre { fill: var(--rta-pre); }
+.rta-chart .rta-post { fill: var(--rta-post); }
+
+.rta-chart .rta-bar.rta-up { fill: var(--rta-up); }
+.rta-chart .rta-bar.rta-down { fill: var(--rta-down); }
+
+/* Weiche Übergänge der Live-Werte macht app.js (requestAnimationFrame), keine CSS-Transitions:
+   die würden zusätzlich glätten und funktionieren nicht in allen Browsern (z. B. Safari). */
+
+/* Vergleichszeile in der Tabelle */
+.rta-table .rta-meter-row td {
+    color: var(--muted);
+    border-bottom: none;
+    border-top: 2px solid var(--border);
+}
+
+.rta-freq-info {
+    font-size: 12px;
+}
+
+.rta-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.rta-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--text);
+}
+
+.rta-options .link-btn {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.rta-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: nowrap;
+    z-index: 5;
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-tooltip strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+.rta-tooltip .rta-dot,
+.rta-tooltip .rta-swatch {
+    margin-right: 6px;
+}
+
+.rta-table-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+}
+
+.rta-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rta-table th,
+.rta-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+}
+
+.rta-table th:first-child,
+.rta-table td:first-child {
     text-align: left;
 }
 
-.bypass-btn {
-    background-color: #6c757d;
-    color: white;
-    border: none;
-    padding: 5px 10px;
-    border-radius: 5px;
-    font-size: 12px;
-    cursor: pointer;
-    margin-left: 10px;
+.rta-table th {
+    color: var(--muted);
+    font-weight: 600;
 }
 
-.bypass-btn.active {
-    background-color: #dc3545;
-    /* Grau für aktiven Bypass */
-}
 
 /* ===========================
-   Responsive Design
+   Smartphone
    =========================== */
 @media (max-width: 600px) {
-    body {
-        flex-direction: column;
-        padding: 10px;
+    .brand {
+        display: none;
     }
 
-    .container-wrapper {
-        flex-direction: column;
-        align-items: center;
-        gap: 20px;
+    .tab {
+        padding: 0 10px;
     }
 
-    .container {
-        width: 100%;
-        max-width: 100%;
-        padding: 15px;
+    .page {
+        padding-top: 12px;
     }
 
-    #gainSlider {
-        height: 150px;
+    /* Diagramm wird skaliert -> Schrift in SVG-Einheiten größer, damit sie lesbar bleibt */
+    .rta-chart text {
+        font-size: 20px;
     }
 
-    button {
-        width: 100%;
+    .rta-stats {
+        gap: 6px;
+    }
+
+    .rta-stat {
+        padding: 8px;
+    }
+
+    .rta-stat-value {
+        font-size: 17px;
     }
 }

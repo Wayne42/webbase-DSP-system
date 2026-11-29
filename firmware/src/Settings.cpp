@@ -4,8 +4,8 @@
  * License:     GPL-3.0 License
  *
  * Gespeichert wird ein JSON-Text im NVS (Preferences). Das NVS liegt in einer eigenen
- * Flash-Partition und bleibt daher auch beim Hochladen der Weboberfläche (uploadfs) erhalten.
- * Dasselbe JSON liefert GET /settings an die Weboberfläche.
+ * Flash-Partition und bleibt daher auch beim Flashen neuer Firmware erhalten.
+ * Dasselbe JSON liefert der Befehl /settings an die Weboberfläche.
  ****************************************************************************/
 
 #include <Preferences.h>
@@ -174,7 +174,7 @@ void settingsMarkChanged()
     lastChangeMs = millis();
 }
 
-// Setzt die Änderungs-Flags aller Komponenten -> handleNewDatafromWebsite() schreibt sie in den DSP
+// Setzt die Änderungs-Flags aller Komponenten -> applyChangesToDsp() schreibt sie in den DSP
 void settingsApplyAllToDsp()
 {
     globalData->getGainPrePtr()->setHasChanged(true);
