@@ -716,6 +716,27 @@ input:checked + .slider:before {
     white-space: nowrap;
 }
 
+/* Bluetooth verbinden: gut sichtbar, solange keine Verbindung besteht */
+.ble-connect {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+}
+
+.ble-connect .system-text {
+    margin-top: 4px;
+}
+
+.ble-connect.is-unsupported {
+    background: var(--danger-soft);
+}
+
 
 /* ===========================
    Kompressor & Expander

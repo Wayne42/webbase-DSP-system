@@ -46,6 +46,15 @@
              Einstellungen: gespeichert auf dem ESP32
              ======================= -->
         <div class="card system-card">
+            <!-- Bluetooth-Verbindung (nur wenn die Seite nicht vom ESP32 kommt, z. B. GitHub Pages / App) -->
+            <div class="ble-connect" id="bleConnectBox" hidden>
+                <div>
+                    <strong>Mit dem ESP32 verbinden</strong>
+                    <p class="system-text" id="bleConnectHint">Bluetooth am Handy einschalten, dann „DSP-Hoergeraet“
+                        auswählen. Beim ersten Mal wird die PIN abgefragt.</p>
+                </div>
+                <button id="bleConnect" class="btn system-btn">Per Bluetooth verbinden</button>
+            </div>
             <div class="system-bar">
                 <p class="system-text"><strong>Einstellungen</strong> werden auf dem ESP32 gespeichert
                     und beim Einschalten automatisch an den DSP übertragen.</p>

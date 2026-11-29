@@ -41,11 +41,13 @@ const DspTransport = (() => {
         location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
     const forced = new URLSearchParams(location.search).get('transport');
     const webBluetooth = !!(navigator.bluetooth && window.isSecureContext);
+    // Nur die vom ESP32 geladene Seite nutzt WLAN. Überall sonst (GitHub Pages, App, localhost)
+    // Bluetooth: eine HTTPS-Seite darf den ESP32 gar nicht per http erreichen, ein Rückfall
+    // auf WLAN würde dort nie funktionieren.
     let mode;
     if (forced === 'wifi' || forced === 'ble') mode = forced;
-    else if (servedByEsp) mode = 'wifi';
-    else if (isNativeApp || webBluetooth) mode = 'ble';
-    else mode = 'wifi';
+    else mode = servedByEsp ? 'wifi' : 'ble';
+    const bluetoothSupported = isNativeApp || webBluetooth;
 
     // =====================================
     // WLAN: HTTP-Formular-POST + WebSocket (Port 81)
@@ -275,6 +277,10 @@ const DspTransport = (() => {
         }
 
         function start() {
+            if (!bluetoothSupported) {
+                setStatus('error', 'Kein Bluetooth im Browser', false);
+                return;
+            }
             setStatus('error', 'Bluetooth verbinden', true); // Browser verlangen einen Klick zum Verbinden
         }
 
@@ -285,6 +291,9 @@ const DspTransport = (() => {
 
     return {
         mode,
+        bluetoothSupported,
+        // Statusänderungen: { state: 'ok' | 'error' | 'pending', text, clickable }
+        onStatus(cb) { statusListeners.push(cb); cb(status); },
         post: (path, data) => active.post(path, data),
         getSettings: () => active.getSettings(),
         onMeter(cb) { meterListeners.push(cb); },

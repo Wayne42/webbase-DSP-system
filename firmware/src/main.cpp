@@ -66,6 +66,7 @@ void setup()
   }
   mountSPIFFS(); // Mount the SPIFFS filesystem to access files
   settingsLoad(); // gespeicherte Einstellungen laden (werden kurz nach dem Start an den DSP gesendet)
+  setupBle();     // Bluetooth sofort starten (nicht erst nach bis zu 15 s WLAN-Suche); Befehle laufen erst in loop()
 
   // --- SMART WIFI SELECTION ---
   bool isConnected = connectToHomeWiFi();
@@ -95,7 +96,6 @@ void setup()
   setupWebSocketServer();
   setupHTTPWebServer(); // Set up the web httpServer to handle HTTP requests
   dspInitForSPI();      // Initialize the DSP for SPI communication
-  setupBle();           // Bluetooth (BLE): gleiche Befehle wie per WLAN
 }
 
 void loop()

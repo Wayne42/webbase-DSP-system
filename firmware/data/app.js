@@ -1174,6 +1174,30 @@ const diagBypassUI = (() => {
 // -------------------------------------
 
 DspTransport.bindStatus($('connectionStatus'), $('outputSignalLeds'));
+
+// Großer Verbindungsknopf oben (nur Bluetooth-Modus, solange nicht verbunden)
+(() => {
+    const box = $('bleConnectBox');
+    const button = $('bleConnect');
+    const hint = $('bleConnectHint');
+    if (DspTransport.mode !== 'ble') return;
+
+    if (!DspTransport.bluetoothSupported) {
+        box.hidden = false;
+        box.classList.add('is-unsupported');
+        button.hidden = true;
+        hint.textContent = 'Dieser Browser kann kein Bluetooth (Web Bluetooth). Bitte Chrome oder Edge verwenden ' +
+            '(Android, Windows, macOS) – nicht Firefox, Safari oder Chrome auf dem iPhone.';
+        return;
+    }
+
+    button.addEventListener('click', () => DspTransport.connect());
+    DspTransport.onStatus(status => {
+        box.hidden = status.state === 'ok';
+        button.disabled = status.state === 'pending';
+        button.textContent = status.state === 'pending' ? 'Verbinde …' : 'Per Bluetooth verbinden';
+    });
+})();
 DspTransport.onMeter(data => {
     handleChannelLevel(data.Left, 'channelSignalLedL', 'signalLedL');
     handleChannelLevel(data.Right, 'channelSignalLedR', 'signalLedR');
