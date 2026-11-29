@@ -20,7 +20,8 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 | Limiter | −3 dBFS / −24 … −3 dBFS, aus = +27 dBFS | Schützt Ohren und Lautsprecher und fängt EQ-Spitzen ab. Gesteuert über gegenläufige Pre/Post-Gains, weil die Kennlinie im DSP eine feste Tabelle ist. Grenze in dBFS, nicht in dB SPL. |
 | Mute | Start: Ton an | Startwert wie im DSP, damit nach dem Einschalten nicht alles stumm ist. |
 | Diagnose (8-Band-Pegel) | 4 Messpunkte: vorher L/R (nach dem Eingang), nachher L/R (vor dem Ausgang) | Zeigt pro Band, was die ganze Kette verändert. |
-| Ausgangspegel | L/R am Ausgang | Bisher als „Eingangspegel“ beschriftet, misst aber am Ende der Kette. |
+| Ausgangspegel | L/R am Ausgang, Live-Messwerte standardmäßig aus | Bisher als „Eingangspegel“ beschriftet, misst aber am Ende der Kette. Die laufende Abfrage verursachte ein Störgeräusch, deshalb per Schalter abschaltbar (aus = der DSP wird gar nicht abgefragt). |
+| Kalibrierung | Versatz dBFS → dB SPL, Mikrofon-Korrektur Startwert 112,4 dB | Handy-Mikrofon misst am Hörplatz, gleichzeitig der Ausgangspegel des DSP. Danach zeigen Ausgangspegel und Limiter reale Lautstärken. Ohne Schallpegelmesser ca. ±5 dB genau, mit Referenzwert genau. |
 
 ## Weitere Änderungen
 
@@ -34,4 +35,4 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 ## Offen
 
 - Test auf der Hardware, inkl. Format der Diagnose-Werte.
-- Kalibrierung auf dB SPL, damit Limiter und Hörtest reale Lautstärken nutzen.
+- Kalibrierung auf der Hardware durchführen. Der Hörtest misst noch im Browser-Pegel, nicht in dB SPL.

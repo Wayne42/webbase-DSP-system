@@ -22,6 +22,7 @@
             <nav class="tabs">
                 <a href="./" class="tab active" data-view="viewEq" aria-current="page">Equalizer</a>
                 <a href="#hoertest" class="tab" data-view="viewHoertest">Hörtest</a>
+                <a href="#kalibrierung" class="tab" data-view="viewCalibration">Kalibrierung</a>
             </nav>
             <button type="button" id="connectionStatus" class="conn" title="Verbindung zum ESP32">
                 <span class="conn-dot"></span><span id="outputSignalLeds">Verbinde …</span>
@@ -68,7 +69,15 @@
              ======================= -->
         <section class="row">
             <div class="card" id="sectionMeter">
-                <h2>Ausgangspegel</h2>
+                <div class="card-head">
+                    <h2>Ausgangspegel</h2>
+                    <label class="switch" title="Live-Messwerte (Pegel und Diagnose)">
+                        <input type="checkbox" id="liveMeter" aria-label="Live-Messwerte">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="hint" id="liveMeterHint">Live-Messwerte sind aus. Der Schalter zeigt Pegel und Diagnose an;
+                    die laufende Abfrage kann ein leises Störgeräusch verursachen.</p>
                 <div class="led-container">
                     <div class="led-unit">
                         <span id="signalLedL" class="led"></span>
@@ -81,6 +90,7 @@
                         <span id="channelSignalLedR" class="led-value">–</span>
                     </div>
                 </div>
+                <p class="meter-spl" id="meterSpl"></p>
             </div>
 
             <div class="card" id="sectionPre">
@@ -233,6 +243,7 @@
                     </div>
                 </div>
                 <button id="limiterSend" class="btn">Senden</button>
+                <p class="meter-spl" id="limiterSpl"></p>
                 <p id="outputLimiter" class="status"></p>
             </div>
 
@@ -473,9 +484,89 @@
         </section>
     </main>
 
+    <!-- =======================
+         Kalibrierung: Programm-Pegel (dBFS) <-> reale Lautstärke (dB SPL) per Mikrofon. Logik: calibrate.js
+         ======================= -->
+    <main class="page" id="viewCalibration" hidden>
+        <section class="row">
+            <div class="card" id="calCard">
+                <h2>Kalibrierung: Pegel ↔ reale Lautstärke</h2>
+                <p class="hint">Misst mit dem Mikrofon dieses Geräts, wie laut der Ausgang am Hörplatz ist.
+                    Danach zeigen Ausgangspegel und Limiter zusätzlich dB SPL an. Gilt nur, solange die
+                    Lautstärke am Verstärker und der Hörplatz gleich bleiben.</p>
+
+                <p class="cal-current" id="calCurrent">Noch nicht kalibriert.</p>
+
+                <ol class="cal-steps">
+                    <li>
+                        <strong>Vorbereiten:</strong> Lautstärke am Verstärker fest einstellen (am besten markieren).
+                        Gerät am Hörplatz in Kopfhöhe halten, Mikrofon Richtung Lautsprecher. Raum möglichst ruhig.
+                    </li>
+                    <li>
+                        <strong>Mikrofon starten</strong> (Browser fragt nach der Erlaubnis).
+                        <div class="cal-row">
+                            <button id="calMicStart" class="btn btn-secondary">Mikrofon starten</button>
+                            <span class="cal-live">Mikrofon: <strong id="calMicLevel">–</strong></span>
+                        </div>
+                    </li>
+                    <li>
+                        <strong>Ruhe messen:</strong> ohne Signal, für den Vergleich mit dem Umgebungsgeräusch.
+                        <div class="cal-row">
+                            <button id="calNoise" class="btn btn-secondary">Ruhe messen (3 s)</button>
+                            <span class="cal-live" id="calNoiseResult"></span>
+                        </div>
+                    </li>
+                    <li>
+                        <strong>Rauschen abspielen:</strong> etwa so laut wie normale Musik. Ist dieses Gerät die
+                        Audioquelle am DSP, hier starten – sonst ein Rauschen über die eigentliche Quelle abspielen.
+                        <div class="cal-row">
+                            <button id="calPlay" class="btn btn-secondary">Rauschen abspielen</button>
+                        </div>
+                    </li>
+                    <li>
+                        <strong>Messen:</strong> Mikrofon und Ausgangspegel des DSP werden 5 s lang gleichzeitig gemessen.
+                        <div class="cal-row">
+                            <button id="calMeasure" class="btn">Messen (5 s)</button>
+                        </div>
+                    </li>
+                </ol>
+
+                <div class="cal-result" id="calResult" hidden>
+                    <p id="calResultText"></p>
+                    <label for="calReference">Optional: Wert eines Schallpegelmessers am selben Ort (dB SPL)</label>
+                    <div class="field field-unit cal-reference">
+                        <input type="text" id="calReference" inputmode="decimal" placeholder="z. B. 78">
+                        <span class="unit">dB</span>
+                    </div>
+                    <p class="hint">Mit Referenzwert wird die Kalibrierung genau und das Handy-Mikrofon gleich mit
+                        korrigiert. Ohne Referenz: Genauigkeit ca. ±5 dB.</p>
+                    <button id="calSave" class="btn">Kalibrierung speichern</button>
+                </div>
+                <p id="outputCal" class="status"></p>
+
+                <details class="cal-details">
+                    <summary>Mikrofon-Korrektur dieses Geräts</summary>
+                    <p class="hint">dB SPL = Mikrofonpegel (dBFS) + Korrektur. Startwert 112,4 dB nach der
+                        Android-Richtlinie (90 dB SPL bei 1 kHz ≈ −22,4 dBFS). Wird mit einem Referenzwert
+                        automatisch angepasst und nur in diesem Browser gespeichert.</p>
+                    <div class="cal-row">
+                        <div class="field field-unit cal-reference">
+                            <input type="text" id="calMicOffset" inputmode="decimal">
+                            <span class="unit">dB</span>
+                        </div>
+                        <button id="calMicOffsetReset" class="link-btn">Startwert</button>
+                    </div>
+                </details>
+
+                <button id="calDelete" class="link-btn cal-delete">Kalibrierung löschen</button>
+            </div>
+        </section>
+    </main>
+
     <script src="transport.js"></script>
     <script src="app.js"></script>
     <script src="hoertest.js"></script>
+    <script src="calibrate.js"></script>
 </body>
 
 </html>

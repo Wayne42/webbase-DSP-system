@@ -1225,3 +1225,99 @@ input:checked + .slider:before {
         font-size: 17px;
     }
 }
+
+
+/* ===========================
+   Kalibrierung und dB-SPL-Anzeigen
+   =========================== */
+.meter-spl {
+    margin: 8px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.meter-spl:empty {
+    display: none;
+}
+
+#calCard {
+    max-width: 760px;
+}
+
+.cal-current {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: 14px;
+}
+
+.cal-current.is-valid {
+    background: var(--accent-soft);
+}
+
+.cal-steps {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.cal-steps li {
+    margin-bottom: 12px;
+}
+
+.cal-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 6px;
+}
+
+.cal-row .btn {
+    margin-top: 0;
+}
+
+.cal-live {
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-live strong {
+    color: var(--text);
+}
+
+.cal-result {
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+}
+
+.cal-result p:first-child {
+    margin-top: 0;
+    line-height: 1.6;
+}
+
+.cal-reference {
+    max-width: 160px;
+}
+
+.cal-details {
+    margin: 12px 0;
+    font-size: 13px;
+}
+
+.cal-details summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+
+.cal-delete {
+    align-self: flex-start;
+    color: var(--muted);
+    font-size: 13px;
+}

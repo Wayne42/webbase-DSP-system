@@ -444,8 +444,24 @@ public:
     bool getEqDiagBypass() const { return eqDiagBypass; }
     void setEqDiagBypass(bool value) { eqDiagBypass = value; }
 
+    // Kalibrierung (Messung per Handy-Mikrofon in der Weboberfläche):
+    // Schallpegel am Hörplatz in dB SPL = Ausgangspegel in dBFS (RMS, L und R zusammen) + offsetDb.
+    // Gilt nur, solange Verstärker-Lautstärke und Hörplatz gleich bleiben.
+    struct Calibration
+    {
+        bool valid = false;   // false = noch nicht kalibriert
+        float offsetDb = 0.0f;
+    };
+    const Calibration &getCalibration() const { return calibration; }
+    void setCalibration(bool valid, float offsetDb)
+    {
+        calibration.valid = valid;
+        calibration.offsetDb = offsetDb;
+    }
+
 private:
     bool eqDiagBypass = false;
+    Calibration calibration;
     GlobalData(); // Konstruktor privat
 
     // Instanzen der verschachtelten Klassen

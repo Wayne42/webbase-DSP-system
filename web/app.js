@@ -1197,10 +1197,83 @@ DspTransport.bindStatus($('connectionStatus'), $('outputSignalLeds'));
     });
 })();
 DspTransport.onMeter(data => {
+    if (!$('liveMeter').checked) return; // z. B. während der Kalibrierung kurz eingeschaltet
     handleChannelLevel(data.Left, 'channelSignalLedL', 'signalLedL');
     handleChannelLevel(data.Right, 'channelSignalLedR', 'signalLedR');
+    const spl = dbfsToSpl(sumLevelsDb(data.Left, data.Right));
+    $('meterSpl').textContent = spl === null ? '' : `Am Hörplatz ≈ ${Math.round(spl)} dB SPL (L+R)`;
     if (data.Rta) rta.update(data);
 });
+
+
+// -------------------------------------
+// Live-Messwerte ein/aus (Pegel + Diagnose). Aus = der ESP32 fragt den DSP nicht ab,
+// weil die laufende Abfrage ein Störgeräusch verursachen kann. Standard: aus.
+// -------------------------------------
+
+const liveMeterUI = (() => {
+    const box = $('liveMeter');
+
+    function apply(enabled, save = true) {
+        box.checked = enabled;
+        if (save) store.set('liveMeter', enabled);
+        DspTransport.setMeterEnabled(enabled);
+        $('liveMeterHint').hidden = enabled;
+        if (!enabled) {
+            ['L', 'R'].forEach(ch => {
+                $(`channelSignalLed${ch}`).textContent = '–';
+                $(`signalLed${ch}`).className = 'led';
+            });
+            $('meterSpl').textContent = '';
+            setStatus('rtaStatus', 'Live-Messwerte sind aus – oben bei „Ausgangspegel“ einschalten.', 'info');
+        } else {
+            setStatus('rtaStatus', 'Warte auf Daten vom ESP32 …', 'info');
+        }
+    }
+
+    box.addEventListener('change', () => apply(box.checked));
+    apply(store.get('liveMeter', false) === true, false);
+
+    return { isOn: () => box.checked };
+})();
+
+
+// -------------------------------------
+// Kalibrierung: dB SPL am Hörplatz = Ausgangspegel in dBFS (L und R zusammen) + Versatz.
+// Wird in calibrate.js gemessen und auf dem ESP32 gespeichert (Befehl /calibration).
+// -------------------------------------
+
+const calibrationState = { valid: false, offset: 0 };
+
+// Pegel von L und R zu einem Gesamtpegel zusammenfassen (Leistungen addieren)
+function sumLevelsDb(left, right) {
+    const power = [left, right]
+        .map(v => Number(v))
+        .filter(Number.isFinite)
+        .reduce((sum, db) => sum + Math.pow(10, db / 10), 0);
+    return power > 0 ? 10 * Math.log10(power) : -Infinity;
+}
+
+// dBFS -> dB SPL, null wenn nicht kalibriert oder kein Wert
+function dbfsToSpl(db) {
+    return calibrationState.valid && Number.isFinite(db) ? db + calibrationState.offset : null;
+}
+
+function updateLimiterSpl() {
+    const threshold = parseFloat(normalizeNumber($('limiterInput').value));
+    const spl = dbfsToSpl(threshold);
+    $('limiterSpl').textContent = spl === null ? '' : `Grenze am Hörplatz ≈ ${Math.round(spl)} dB SPL (Spitzenpegel)`;
+}
+
+function setCalibrationState(calibration) {
+    calibrationState.valid = !!(calibration && calibration.valid);
+    calibrationState.offset = calibrationState.valid ? Number(calibration.offset) || 0 : 0;
+    updateLimiterSpl();
+    if (!calibrationState.valid) $('meterSpl').textContent = '';
+}
+
+$('limiterInput').addEventListener('input', updateLimiterSpl);
+$('limiterSlider').addEventListener('input', updateLimiterSpl);
 
 
 // -------------------------------------
@@ -1221,6 +1294,8 @@ async function loadSettings() {
         $('muteCheckbox').checked = settings.mute === 0; // 0 = stumm
         limiterUI.show(settings.limiter);
         compressorUI.show(settings.compressor);
+        setCalibrationState(settings.calibration);
+        if (typeof calibrationUI !== 'undefined') calibrationUI.show(settings.calibration);
 
         setStatus('outputSystem', '', 'info');
         diagBypassUI.show(settings.diagBypass); // setzt ggf. den Hinweis oben
@@ -1237,6 +1312,7 @@ async function loadSettings() {
 
 (() => {
     const tabs = [...document.querySelectorAll('.tabs [data-view]')];
+    const VIEW_HASHES = { viewHoertest: '#hoertest', viewCalibration: '#kalibrierung' };
     const subnav = $('subnav');
 
     function showView(viewId) {
@@ -1248,7 +1324,7 @@ async function loadSettings() {
             $(tab.dataset.view).hidden = !active;
         });
         subnav.hidden = viewId !== 'viewEq'; // Sprungnavigation gibt es nur im Equalizer
-        history.replaceState(null, '', viewId === 'viewHoertest' ? '#hoertest' : location.pathname + location.search);
+        history.replaceState(null, '', VIEW_HASHES[viewId] || location.pathname + location.search);
         window.scrollTo(0, 0);
         // Der Hörtest sendet Filter und Pre Gain -> im Equalizer den aktuellen Stand zeigen
         if (viewId === 'viewEq' && DspTransport.isReady()) loadSettings();
@@ -1259,7 +1335,8 @@ async function loadSettings() {
         showView(tab.dataset.view);
     }));
 
-    if (location.hash === '#hoertest') showView('viewHoertest');
+    const startView = Object.keys(VIEW_HASHES).find(id => VIEW_HASHES[id] === location.hash);
+    if (startView) showView(startView);
 })();
 
 

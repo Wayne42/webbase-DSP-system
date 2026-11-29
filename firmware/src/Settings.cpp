@@ -64,6 +64,11 @@ void settingsToJson(JsonDocument &doc)
         o["threshold"] = band.threshold;
         o["ratio"] = band.ratio;
     }
+
+    const GlobalData::Calibration &cal = globalData->getCalibration();
+    JsonObject calibration = doc["calibration"].to<JsonObject>();
+    calibration["valid"] = cal.valid;
+    calibration["offset"] = cal.offsetDb; // dB SPL = Ausgangspegel dBFS + offset
 }
 
 // -------------------------------------
@@ -113,6 +118,12 @@ static void settingsFromJson(const JsonDocument &doc)
                           bands[b]["threshold"] | current.threshold,
                           bands[b]["ratio"] | current.ratio);
         }
+    }
+
+    JsonObjectConst calibration = doc["calibration"];
+    if (!calibration.isNull())
+    {
+        globalData->setCalibration(calibration["valid"] | false, calibration["offset"] | 0.0f);
     }
 }
 

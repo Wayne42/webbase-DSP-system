@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p _site/icons
           cd web
-          cp index.html main.css transport.js app.js hoertest.js manifest.webmanifest sw.js ../_site/
+          cp index.html main.css transport.js app.js hoertest.js calibrate.js manifest.webmanifest sw.js ../_site/
           cp icons/*.png ../_site/icons/
 
       - name: Prüfen, dass keine Konfigurationsdateien veröffentlicht werden

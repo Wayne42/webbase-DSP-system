@@ -186,6 +186,29 @@ static ApiResult apiGetSettings()
     return result;
 }
 
+// valid (0/1), offset (dB): Kalibrierung aus der Mikrofon-Messung speichern bzw. löschen (valid = 0).
+// dB SPL am Hörplatz = Ausgangspegel in dBFS + offset
+static ApiResult apiCalibration(const ApiArgs &args)
+{
+    if (!args.has("valid"))
+        return badRequest("Argument valid fehlt");
+    const bool valid = args.get("valid").toInt() == 1;
+    float offset = 0.0f;
+    if (valid)
+    {
+        if (!args.has("offset"))
+            return badRequest("Argument offset fehlt");
+        offset = args.get("offset").toFloat();
+        if (isnan(offset) || offset < 20.0f || offset > 200.0f)
+            return badRequest("Versatz unplausibel (erwartet 20 … 200 dB)");
+    }
+    globalData->setCalibration(valid, offset);
+    settingsMarkChanged();
+    if (!valid)
+        return ok("Kalibrierung gelöscht");
+    return ok("Kalibrierung gespeichert: 0 dBFS = " + String(offset, 1) + " dB SPL");
+}
+
 // eq, comp, exp, limiter (0/1): Komponenten vorübergehend umgehen. Wird NICHT gespeichert.
 static ApiResult apiDiagBypass(const ApiArgs &args)
 {
@@ -254,6 +277,8 @@ ApiResult apiHandle(const String &path, const ApiArgs &args)
         settingsApplyAllToDsp();
         return ok("Alle Einstellungen an den DSP übertragen");
     }
+    if (path == "/calibration")
+        return apiCalibration(args);
     if (path == "/diagBypass")
         return apiDiagBypass(args);
 

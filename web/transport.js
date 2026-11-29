@@ -4,7 +4,8 @@
 //   DspTransport.connect()         -> Verbindung aufbauen (muss durch einen Klick ausgelöst werden)
 //   DspTransport.post(path, data)  -> Promise<Antworttext>     z. B. post('/filter3', { freq3: 1000, ... })
 //   DspTransport.getSettings()     -> Promise<Einstellungen>   alle gespeicherten Werte
-//   DspTransport.onMeter(cb)       -> cb({ Left, Right, Gains, Rta }) alle 250 ms
+//   DspTransport.onMeter(cb)       -> cb({ Left, Right, Gains, Rta }) alle 250 ms, solange eingeschaltet
+//   DspTransport.setMeterEnabled(b) -> Messwerte ein/aus (aus = der ESP32 fragt den DSP gar nicht ab)
 //   DspTransport.onReady(cb)       -> cb() nach jedem erfolgreichen Verbinden
 //   DspTransport.onStatus(cb)      -> cb({ state: 'ok' | 'error' | 'pending', text, clickable })
 //   DspTransport.bindStatus(button, text) -> kleine Verbindungsanzeige oben rechts
@@ -48,6 +49,8 @@ const DspTransport = (() => {
     let commandChar = null;   // Characteristic für Befehle
     let connected = false;
     let connecting = false;
+    let meterChar = null;     // Characteristic für Messwerte
+    let meterWanted = false;  // Messwerte gewünscht? (Abfrage kann ein Störgeräusch verursachen)
 
     function setStatus(state, text, clickable = false) {
         status = { state, text, clickable };
@@ -157,11 +160,11 @@ const DspTransport = (() => {
             const service = await server.getPrimaryService(BLE.service);
             commandChar = await service.getCharacteristic(BLE.command);
             const responseChar = await service.getCharacteristic(BLE.response);
-            const meterChar = await service.getCharacteristic(BLE.meter);
+            meterChar = await service.getCharacteristic(BLE.meter);
             listen(responseChar, onResponseChunk);
             listen(meterChar, onMeterChunk);
             await responseChar.startNotifications();
-            await meterChar.startNotifications();
+            if (meterWanted) await meterChar.startNotifications(); // nur abonnieren, wenn eingeschaltet
 
             connected = true;
             setStatus('ok', 'Bluetooth verbunden');
@@ -220,9 +223,25 @@ const DspTransport = (() => {
         bluetoothSupported,
         connect,
         isReady: () => connected,
+        // Messwerte ein-/ausschalten: Abo an/ab -> der ESP32 liest den DSP nur bei bestehendem Abo
+        async setMeterEnabled(enabled) {
+            meterWanted = enabled;
+            if (!connected || !meterChar) return; // wird beim nächsten Verbinden übernommen
+            try {
+                if (enabled) await meterChar.startNotifications();
+                else await meterChar.stopNotifications();
+            } catch (err) {
+                console.error('Messwerte konnten nicht umgeschaltet werden:', err);
+            }
+        },
+        isMeterEnabled: () => meterWanted,
         post: async (path, data) => (await request(path, data || {})).text || '',
         getSettings: async () => (await request('/settings', {})).json,
         onMeter(cb) { meterListeners.push(cb); },
+        offMeter(cb) {
+            const index = meterListeners.indexOf(cb);
+            if (index >= 0) meterListeners.splice(index, 1);
+        },
         onReady(cb) { readyListeners.push(cb); },
         onStatus(cb) { statusListeners.push(cb); cb(status); },
 
