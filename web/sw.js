@@ -2,7 +2,7 @@
 // Strategie "Netz zuerst": online gibt es immer die neueste Version, offline die zuletzt geladene.
 // Neue Dateien der Weboberfläche hier eintragen, damit sie offline verfügbar sind.
 
-const CACHE = 'dsp-hoergeraet-v2'; // erhöhen, wenn sich die Dateiliste ändert
+const CACHE = 'dsp-hoergeraet-v3'; // erhöhen, wenn sich die Dateiliste ändert
 const FILES = [
     './',
     'index.html',
@@ -35,7 +35,10 @@ self.addEventListener('fetch', event => {
     if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
 
     event.respondWith(
-        fetch(request)
+        // cache: 'no-cache' -> beim Server nachfragen statt bis zu 10 min alte Dateien aus dem
+        // Browser-Cache zu nehmen (GitHub Pages sendet max-age=600)
+        // (Seitenaufrufe = mode 'navigate' dürfen nicht mit Optionen neu verpackt werden -> über die URL)
+        (request.mode === 'navigate' ? fetch(request.url, { cache: 'no-cache' }) : fetch(request, { cache: 'no-cache' }))
             .then(response => {
                 if (response.ok) {
                     const copy = response.clone();

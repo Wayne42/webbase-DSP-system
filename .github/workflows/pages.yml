@@ -34,6 +34,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Schutz: "Re-run" eines alten Laufs würde einen alten Stand veröffentlichen und den
+      # neuen überschreiben. Deshalb nur veröffentlichen, wenn dieser Commit der neueste auf main ist.
+      - name: Prüfen, dass der neueste Stand veröffentlicht wird
+        run: |
+          LATEST=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$GITHUB_SHA" != "$LATEST" ]; then
+            echo "Abbruch: $GITHUB_SHA ist nicht der neueste Commit auf main ($LATEST)."
+            echo "Bitte den neuesten Lauf verwenden oder 'Run workflow' auf main starten."
+            exit 1
+          fi
+
       - name: Dateien der Weboberfläche zusammenstellen
         run: |
           mkdir -p _site/icons
