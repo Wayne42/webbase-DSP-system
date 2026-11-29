@@ -1,0 +1,17 @@
+{
+    "name": "DSP Hörgerät",
+    "short_name": "DSP Hörgerät",
+    "description": "Steuerung des ADAU1452-DSP (Equalizer, Kompressor, Limiter, Hörtest) per Bluetooth",
+    "lang": "de",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "theme_color": "#1f9d55",
+    "background_color": "#f2f4f7",
+    "icons": [
+        { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

@@ -28,16 +28,7 @@ void handleRootHTML();
 void handleRootCSS();
 void handleRootJS();
 void handleNotFound();
-void handleMute();
-void handleFilter(uint8_t index);       // index 0 ... NUM_FILTERS-1
-void handleFilterBypass(uint8_t index); // index 0 ... NUM_FILTERS-1
-void handlePreGain();
-void handlePostGain();
-void handleLimiter();
-void handleCompressor();
-void handleGetSettings();
-void handleApplyAll();
-void handleDiagBypass();
+// Befehle (Mute, Filter, Gains, ...) werden in Api.cpp verarbeitet, siehe apiHandle()
 void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length);
 void webSocketsendMeter();
 #endif

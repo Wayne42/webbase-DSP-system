@@ -1,3 +1,6 @@
+// Hörtest (Ansicht "Hörtest" in index.html). In einer eigenen Funktion, damit sich
+// Namen wie $ nicht mit app.js überschneiden (beide laufen auf derselben Seite).
+(() => {
 // -------------------------------------
 // Schritt 1: Pre Gain über die Hörschwelle von weißem Rauschen bestimmen.
 // Hörtest: 8 Frequenzen, Ton wird von leise bis laut lauter.
@@ -86,19 +89,16 @@ function saveSetting(key, value) {
     } catch (err) { /* ignorieren */ }
 }
 
-// Sendet einen POST-Request (wie sendPostRequest in app.js), gibt die Antwort als Promise zurück
+// Sendet einen Befehl an den ESP32 (WLAN oder Bluetooth, siehe transport.js), gibt die Antwort als Promise zurück
 async function postForm(path, data) {
-    const response = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(data)
-    });
-    const text = await response.text();
-    if (!response.ok) {
-        throw new Error(`${path}: ${response.status} ${text}`);
+    try {
+        return await DspTransport.post(path, data);
+    } catch (err) {
+        throw new Error(`${path}: ${err.message}`);
     }
-    return text;
 }
+
+// Verbindungsanzeige und Verbindungsaufbau übernimmt app.js (gleiche Seite)
 
 
 // -------------------------------------
@@ -678,6 +678,7 @@ $('testHeard').addEventListener('click', onHeard);
 
 // Leertaste = "Ich höre den Ton" (nur während des Tests)
 document.addEventListener('keydown', event => {
+    if ($('viewHoertest').hidden) return; // nur in der Hörtest-Ansicht
     if (event.code === 'Space' && noise.running) {
         event.preventDefault();
         onNoiseHeard();
@@ -705,3 +706,4 @@ $('maxBoostValue').textContent = `${$('maxBoost').value} dB`;
 createBandRows();
 setDspButton();
 initNoiseStep();
+})();

@@ -1,0 +1,58 @@
+# Veröffentlicht die Weboberfläche (firmware/data) als PWA auf GitHub Pages.
+# Die PWA spricht per Bluetooth mit dem ESP32 (HTTPS-Seiten dürfen den ESP32 nicht per http erreichen).
+#
+# Einmalig einrichten: Repository -> Settings -> Pages -> Source: "GitHub Actions".
+# Adresse danach: https://<benutzer>.github.io/<repository>/
+#
+# ACHTUNG: firmware/data/config.json enthält das WLAN-Passwort des ESP32-Access-Points und wird
+# NICHT veröffentlicht. Es werden nur die unten aufgeführten Dateien kopiert.
+
+name: Weboberfläche auf GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/data/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nur die Dateien der Weboberfläche zusammenstellen
+        run: |
+          mkdir -p _site/icons
+          cd firmware/data
+          cp index.html hoertest.html main.css transport.js app.js hoertest.js \
+             manifest.webmanifest sw.js ../../_site/
+          cp icons/*.png ../../_site/icons/
+
+      - name: Prüfen, dass keine Konfiguration veröffentlicht wird
+        run: |
+          if find _site -name '*.json' | grep -q .; then
+            echo "Fehler: JSON-Datei im Upload (config.json enthält Passwörter)"; exit 1
+          fi
+          ls -R _site
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

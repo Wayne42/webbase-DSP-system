@@ -33,6 +33,7 @@
 #define PATH_JS_APP "/app.js"
 #define PATH_HTML_HEARINGTEST "/hoertest.html"
 #define PATH_JS_HEARINGTEST "/hoertest.js"
+#define PATH_JS_TRANSPORT "/transport.js" // Übertragungsweg (WLAN oder Bluetooth) für app.js und hoertest.js
 #define DSP_SAMPLINGFREQ 96000
 #define DSP_SAMPLING_T 11 // 10,4 µs ist die Periodendauer von der Samplingfrequnez
 
@@ -187,7 +188,16 @@ public:
         float getRdB();
         char const *checkInfinityOrNaN(float value);
 
-        String getDataForWebsocket();
+        String getDataForWebsocket(); // refresh() + getJson()
+
+        // Messwerte einmal aus dem DSP lesen, danach für WLAN und Bluetooth aufbereiten
+        void refresh();
+        String getJson();
+        // Kompaktes Binärformat für Bluetooth (BLE), 73 Bytes, int16 little-endian in 0,1 dB:
+        // [0] Version = 1, Left, Right, GainPre, GainPost, preL[8], preR[8], postL[8], postR[8]
+        // -32768 = kein Wert (Stille / ungültig). Gibt die Länge zurück (0 = Puffer zu klein).
+        static constexpr size_t BINARY_SIZE = 1 + 4 * 2 + 4 * NUM_RTA_BANDS * 2;
+        size_t getBinary(uint8_t *buffer, size_t capacity);
     };
 
     // Verschachtelte Klasse für Mute

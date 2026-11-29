@@ -211,7 +211,53 @@ char const *GlobalData::Meter::checkInfinityOrNaN(float value)
 
 String GlobalData::Meter::getDataForWebsocket()
 {
+    refresh();
+    return getJson();
+}
+
+void GlobalData::Meter::refresh()
+{
     updateMeterValues();
+    updateRtaValues();
+}
+
+// Wert in 0,1 dB als int16 little-endian; nicht endlich -> -32768 (kein Wert)
+static void putDb10(uint8_t *&p, float db)
+{
+    int16_t value = -32768;
+    if (isfinite(db))
+    {
+        value = (int16_t)constrain(lroundf(db * 10.0f), -32767L, 32767L);
+    }
+    *p++ = (uint8_t)(value & 0xFF);
+    *p++ = (uint8_t)((value >> 8) & 0xFF);
+}
+
+size_t GlobalData::Meter::getBinary(uint8_t *buffer, size_t capacity)
+{
+    if (capacity < BINARY_SIZE)
+    {
+        return 0;
+    }
+    uint8_t *p = buffer;
+    *p++ = 1; // Version
+    putDb10(p, MeterLdB);
+    putDb10(p, MeterRdB);
+    putDb10(p, globalData->getGainPrePtr()->getGaindB());
+    putDb10(p, globalData->getGainPostPtr()->getGaindB());
+    const float *blocks[4] = {rtaPreL, rtaPreR, rtaPostL, rtaPostR};
+    for (const float *block : blocks)
+    {
+        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+        {
+            putDb10(p, block[band]);
+        }
+    }
+    return p - buffer;
+}
+
+String GlobalData::Meter::getJson()
+{
     JsonDocument meterDoc;
     // Check infinity Or NaN with NullPointer for R
     if (const char *result = checkInfinityOrNaN(MeterLdB))
@@ -232,8 +278,7 @@ String GlobalData::Meter::getDataForWebsocket()
         meterDoc["Right"] = MeterRdB;
     }
 
-    // Diagnose: Mehrband-Pegel vorher/nachher
-    updateRtaValues();
+    // Diagnose: Mehrband-Pegel vorher/nachher (gelesen in refresh())
     JsonObject rta = meterDoc["Rta"].to<JsonObject>();
     addRtaArray(rta, "preL", rtaPreL);
     addRtaArray(rta, "preR", rtaPreR);

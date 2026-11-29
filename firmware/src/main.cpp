@@ -11,6 +11,7 @@
 #include "WebserverHandler.h" // Include the My WebServer library to handle HTTP requests
 #include "IO.h"               // Include the My IO library to handle input/output operations like SPIFFS
 #include "DSPSignals.h"       // Include the My DSP signals library to handle DSP signals for Adau
+#include "BleHandler.h"        // Steuerung per Bluetooth Low Energy
 
 #include "credentials.h" // WLAN credentials
 
@@ -94,11 +95,13 @@ void setup()
   setupWebSocketServer();
   setupHTTPWebServer(); // Set up the web httpServer to handle HTTP requests
   dspInitForSPI();      // Initialize the DSP for SPI communication
+  setupBle();           // Bluetooth (BLE): gleiche Befehle wie per WLAN
 }
 
 void loop()
 {
   settingsLoop();             // gespeicherte Werte nach dem Start an den DSP senden, Änderungen verzögert speichern
+  bleLoop();                  // Bluetooth-Befehle abarbeiten (im loop-Task, wegen SPI)
   handleNewDatafromWebsite(); // Check for new data from the website and update the DSP register if needed
   webSocketsendMeter();       // Send Meter Data with sendIntervall_ms
   httpServer.handleClient();  // Handle incoming HTTP requests from clients connected to the web httpServer

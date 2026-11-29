@@ -2,9 +2,7 @@
 // Globale Variablen
 // -------------------------------------
 
-// WebSocket zum selben Host wie die Seite (funktioniert per IP und per mDNS),
-// Fallback auf mDNS-Namen, falls die Seite lokal geöffnet wurde
-const esp32Host = location.hostname || 'esp32.local';
+// Verbindung zum ESP32 (WLAN oder Bluetooth) steckt in transport.js (DspTransport)
 
 // Anzahl der Filter, muss zu NUM_FILTERS in der Firmware (include/IO.h) passen
 const FILTER_COUNT = 8;
@@ -79,19 +77,10 @@ function setStatus(outputElementID, text, type = 'info') {
 }
 
 // POST-Request mit Formulardaten, Ergebnis in der Statuszeile anzeigen
+// Läuft über WLAN oder Bluetooth, siehe transport.js
 function sendPostRequest(path, data, outputElementID) {
     setStatus(outputElementID, 'Sende …', 'info');
-    return fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(data)
-    })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Serverantwort war nicht OK: ' + response.statusText);
-            }
-            return response.text();
-        })
+    return DspTransport.post(path, data)
         .then(text => {
             console.log(`Antwort vom Server (${path}):`, text);
             setStatus(outputElementID, '✓ ' + text, 'ok');
@@ -713,7 +702,7 @@ $('applyAll').addEventListener('click', () => {
 
 // -------------------------------------
 // Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
-// Daten kommen per WebSocket (Feld "Rta"), siehe Meter::getDataForWebsocket() in der Firmware.
+// Daten kommen per WebSocket oder Bluetooth (Feld "Rta", siehe transport.js), siehe Meter::getDataForWebsocket() in der Firmware.
 // Die Bandfrequenzen liest der ESP32 aus dem DSP (GET /settings -> "rtaFreqs").
 // Oben: Hantel-Diagramm (heller Punkt = vorher, dunkler Punkt = nachher),
 // unten: Änderung pro Band (Anhebung blau, Absenkung rot), dazu drei Kennzahlen.
@@ -1181,62 +1170,15 @@ const diagBypassUI = (() => {
 
 
 // -------------------------------------
-// WebSocket: Pegel L/R vom ESP
+// Messwerte (Pegel L/R + Diagnose) vom ESP, per WebSocket oder Bluetooth (transport.js)
 // -------------------------------------
 
-(() => {
-    const reconnectInterval = 2000; // in ms
-    const status = $('connectionStatus');
-    const statusText = $('outputSignalLeds');
-    let socket;
-
-    function setConnection(state, text) {
-        status.dataset.state = state; // 'ok' | 'error' | 'pending'
-        statusText.textContent = text;
-    }
-
-    function connectWebSocket() {
-        setConnection('pending', 'Verbinde …');
-        socket = new WebSocket(`ws://${esp32Host}:81/`);
-
-        socket.onopen = () => {
-            console.log('WebSocket connected');
-            setConnection('ok', 'Verbunden');
-        };
-
-        socket.onclose = () => {
-            console.warn('WebSocket disconnected');
-            setConnection('error', 'Getrennt');
-            setTimeout(connectWebSocket, reconnectInterval);
-        };
-
-        socket.onerror = (error) => {
-            console.error('WebSocket error:', error);
-            // Schließen triggert onclose -> reconnect
-            socket.close();
-        };
-
-        socket.onmessage = (event) => {
-            const message = event.data;
-
-            if (message === 'Connected') {
-                setConnection('ok', 'Verbunden');
-                return;
-            }
-
-            try {
-                const data = JSON.parse(message);
-                handleChannelLevel(data.Left, 'channelSignalLedL', 'signalLedL');
-                handleChannelLevel(data.Right, 'channelSignalLedR', 'signalLedR');
-                if (data.Rta) rta.update(data);
-            } catch (err) {
-                console.error('Ungültige Nachricht vom ESP:', message, err);
-            }
-        };
-    }
-
-    connectWebSocket();
-})();
+DspTransport.bindStatus($('connectionStatus'), $('outputSignalLeds'));
+DspTransport.onMeter(data => {
+    handleChannelLevel(data.Left, 'channelSignalLedL', 'signalLedL');
+    handleChannelLevel(data.Right, 'channelSignalLedR', 'signalLedR');
+    if (data.Rta) rta.update(data);
+});
 
 
 // -------------------------------------
@@ -1247,9 +1189,7 @@ const diagBypassUI = (() => {
 async function loadSettings() {
     setStatus('outputSystem', 'Lade Einstellungen vom ESP32 …', 'info');
     try {
-        const response = await fetch('/settings');
-        if (!response.ok) throw new Error(response.statusText);
-        const settings = await response.json();
+        const settings = await DspTransport.getSettings();
 
         showGain('Pre', settings.preGain);
         showGain('Post', settings.postGain);
@@ -1269,4 +1209,47 @@ async function loadSettings() {
     }
 }
 
-loadSettings();
+// -------------------------------------
+// Ansichten: Equalizer und Hörtest auf einer Seite (Bluetooth-Verbindung bleibt beim Wechsel bestehen)
+// -------------------------------------
+
+(() => {
+    const tabs = [...document.querySelectorAll('.tabs [data-view]')];
+    const subnav = $('subnav');
+
+    function showView(viewId) {
+        tabs.forEach(tab => {
+            const active = tab.dataset.view === viewId;
+            tab.classList.toggle('active', active);
+            if (active) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+            $(tab.dataset.view).hidden = !active;
+        });
+        subnav.hidden = viewId !== 'viewEq'; // Sprungnavigation gibt es nur im Equalizer
+        history.replaceState(null, '', viewId === 'viewHoertest' ? '#hoertest' : location.pathname + location.search);
+        window.scrollTo(0, 0);
+        // Der Hörtest sendet Filter und Pre Gain -> im Equalizer den aktuellen Stand zeigen
+        if (viewId === 'viewEq' && DspTransport.isReady()) loadSettings();
+    }
+
+    tabs.forEach(tab => tab.addEventListener('click', event => {
+        event.preventDefault();
+        showView(tab.dataset.view);
+    }));
+
+    if (location.hash === '#hoertest') showView('viewHoertest');
+})();
+
+
+// -------------------------------------
+// PWA: Offline-Betrieb und Installation (nur über HTTPS, z. B. GitHub Pages; der ESP32 liefert http)
+// -------------------------------------
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service Worker nicht registriert:', err));
+}
+
+
+// Einstellungen laden, sobald Befehle möglich sind (WLAN sofort, Bluetooth nach jedem Verbinden)
+DspTransport.onReady(loadSettings);
+DspTransport.start();
