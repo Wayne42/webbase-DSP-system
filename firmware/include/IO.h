@@ -179,6 +179,10 @@ public:
         uint16_t getsendIntervall();
         void updateMeterValues();
         void updateRtaValues();
+
+        // Liest die Bandpass-Koeffizienten der 4 Diagnose-Blöcke aus dem DSP und berechnet die
+        // Mittenfrequenzen in Hz (0 = nicht lesbar). Reihenfolge: preL, preR, postL, postR.
+        void readRtaFrequencies(float freqs[4][NUM_RTA_BANDS]);
         float getLdB();
         float getRdB();
         char const *checkInfinityOrNaN(float value);
@@ -368,6 +372,8 @@ public:
         bool hasChanged = false;
         bool compEnabled = true;
         bool expEnabled = true;
+        bool diagBypassComp = false; // Diagnose: vorübergehend umgehen (wird nicht gespeichert)
+        bool diagBypassExp = false;
         Band bands[NUM_BANDS] = {
             {-60.0f, -40.0f, 2.0f},
             {-60.0f, -40.0f, 2.0f},
@@ -385,6 +391,12 @@ public:
         void setCompEnabled(bool value);
         bool getExpEnabled() const;
         void setExpEnabled(bool value);
+
+        // Diagnose-Bypass: überschreibt compEnabled/expEnabled beim Schreiben, ohne sie zu ändern
+        bool getDiagBypassComp() const;
+        void setDiagBypassComp(bool value);
+        bool getDiagBypassExp() const;
+        void setDiagBypassExp(bool value);
 
         const Band &getBand(uint8_t index) const;
         // Werte werden begrenzt; expThreshold liegt immer unter threshold
@@ -404,6 +416,7 @@ public:
     private:
         bool hasChanged = false;
         bool enabled = true;                       // Startzustand entspricht dem DSP nach dem Booten (Pre = Post = 0 dB)
+        bool diagBypass = false;                   // Diagnose: vorübergehend umgehen (wird nicht gespeichert)
         float thresholdDb = MAIN_THRESHOLD_DB;     // gewünschte Grenze in dBFS
         float writtenOffsetDb = 0.0f;              // zuletzt geschriebener Pre-Gain X in dB
         const uint16_t dspAdressPre;
@@ -423,6 +436,9 @@ public:
 
         float getOffsetDb() const; // Pre-Gain X in dB für den aktuellen Zustand
 
+        bool getDiagBypass() const;
+        void setDiagBypass(bool value);
+
         void writeSafeloadRegister();
     };
 
@@ -439,7 +455,12 @@ public:
     Limiter *getLimiterPtr();
     Compressor *getCompressorPtr();
 
+    // Diagnose: alle EQ-Filter vorübergehend neutral (wird nicht gespeichert)
+    bool getEqDiagBypass() const { return eqDiagBypass; }
+    void setEqDiagBypass(bool value) { eqDiagBypass = value; }
+
 private:
+    bool eqDiagBypass = false;
     GlobalData(); // Konstruktor privat
 
     // Instanzen der verschachtelten Klassen

@@ -98,12 +98,14 @@ namespace DSPAddresses
     // 4 Bänder x 54 Werte, Band b beginnt bei Comp_Points + 54 * b (Format: siehe GlobalData::Compressor)
     constexpr uint16_t Comp_Points = 293;
 
-    // Diagnose: Mehrband-Pegel (Level Detector Designer, 8 Bänder 250 Hz ... 16 kHz)
+    // Diagnose: Mehrband-Pegel (Level Detector Designer, 8 Bandpässe, Frequenzen in SigmaStudio einstellbar)
     // Adresse von _RTA_Out_0, die Bänder 1...7 liegen direkt dahinter (+1 ... +7).
-    constexpr uint16_t Rta_PreL = 143;   // "Level RTA2_3" (LevelDetGrowS3004), direkt nach dem Eingang L
-    constexpr uint16_t Rta_PreR = 215;   // "Level RTA2_4" (LevelDetGrowS3005), direkt nach dem Eingang R
-    constexpr uint16_t Rta_PostL = 938;  // "Level RTA2_5" (LevelDetGrowS3001), nach Ch1_Mute
-    constexpr uint16_t Rta_PostR = 1010; // "Level RTA2_6" (LevelDetGrowS3006), nach Ch2_Mute
+    // Die Bandpass-Koeffizienten liegen direkt davor: Band n = B2, B1, B0, A2, A1 ab (_RTA_Out_0 - 40 + 5 * n).
+    // Daraus berechnet die Firmware die Mittenfrequenzen (GET /settings -> "rtaFreqs").
+    constexpr uint16_t Rta_PreL = 143;   // "Left_Before"  (LevelDetGrowS3004), direkt nach dem Eingang L
+    constexpr uint16_t Rta_PreR = 215;   // "Right_Before" (LevelDetGrowS3005), direkt nach dem Eingang R
+    constexpr uint16_t Rta_PostL = 938;  // "Left_After"   (LevelDetGrowS3001), nach Ch1_Mute
+    constexpr uint16_t Rta_PostR = 1010; // "Right_After"  (LevelDetGrowS3006), nach Ch2_Mute
 
 }
 

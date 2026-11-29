@@ -126,18 +126,28 @@ void handleNewDatafromWebsite()
 // Check the flags of one filter and write new coefficients / bypass to the DSP
 void handleFilterUpdate(GlobalData::Filter &filter, uint8_t filterNumber)
 {
+    // Neutral schreiben, wenn der Filter selbst im Bypass ist oder der ganze EQ für die Diagnose umgangen wird
+    const bool neutral = filter.getBypass() == 1 || globalData->getEqDiagBypass();
+
     if (filter.getHasChanged() == true)
     {
         Serial.println("Filter " + String(filterNumber) + " has changed New Values: Frequenz: " + String(filter.getFreq()) + " Gain: " + String(filter.getGain()) + " Q: " + String(filter.getQ()));
         calculateFilterCoefficients(filter);
-        filter.writeSafeloadRegister();
+        if (neutral)
+        {
+            filter.writeBypassedSafeloadRegister(); // Werte merken, aber (noch) nicht hörbar machen
+        }
+        else
+        {
+            filter.writeSafeloadRegister();
+        }
         filter.setHasChanged(false);
     }
 
     if (filter.getHasChangedBypassed() == true)
     {
         Serial.println("Bypass " + String(filterNumber) + " has changed New Value: " + String(filter.getBypass()));
-        if (filter.getBypass() == 1)
+        if (neutral)
         {
             // Set all Coeffizents to 0 exepct B0
             filter.writeBypassedSafeloadRegister();

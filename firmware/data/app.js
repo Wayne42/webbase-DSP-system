@@ -714,36 +714,43 @@ $('applyAll').addEventListener('click', () => {
 // -------------------------------------
 // Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
 // Daten kommen per WebSocket (Feld "Rta"), siehe Meter::getDataForWebsocket() in der Firmware.
+// Die Bandfrequenzen liest der ESP32 aus dem DSP (GET /settings -> "rtaFreqs").
 // Oben: Hantel-Diagramm (heller Punkt = vorher, dunkler Punkt = nachher),
 // unten: Änderung pro Band (Anhebung blau, Absenkung rot), dazu drei Kennzahlen.
 // -------------------------------------
 
-const RTA_FREQUENCIES = [250, 500, 1000, 2000, 4000, 6000, 8000, 16000]; // muss zu NUM_RTA_BANDS (include/IO.h) passen
+const RTA_BAND_COUNT = 8; // muss zu NUM_RTA_BANDS (include/IO.h) passen
+// Nur Ersatz, bis die Frequenzen aus dem DSP gelesen sind (Stand Export 28.11.2026)
+const RTA_DEFAULT_FREQUENCIES = [100, 1100, 2100, 3100, 4100, 5100, 6100, 7100];
 const RTA_LEVEL_RANGE = { min: -100, max: 0, step: 20 }; // dBFS, oberes Diagramm
 const RTA_DIFF_RANGE = { min: -30, max: 30, step: 15 };  // dB, unteres Diagramm
 const RTA_SILENCE_DB = -90;  // ist "vorher" leiser, ist die Änderung nicht aussagekräftig
 const RTA_FLOOR_DB = -119.9; // Firmware begrenzt Stille auf -120 dB
+const RTA_SMOOTH_MS = 120;   // Zeitkonstante der Anzeige-Glättung
 
 const rta = (() => {
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const WIDTH = 640;
     const PAD = { left: 44, right: 8, top: 12, bottom: 24 };
     const plotW = WIDTH - PAD.left - PAD.right;
-    const bandW = plotW / RTA_FREQUENCIES.length;
+    const bandW = plotW / RTA_BAND_COUNT;
     const card = $('sectionRta');
     const tooltip = $('rtaTooltip');
     const statusId = 'rtaStatus';
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    let freqs = RTA_DEFAULT_FREQUENCIES.slice();
     let channel = store.get('rtaChannel', 'L') === 'R' ? 'R' : 'L';
     let removeGains = store.get('rtaRemoveGains', false) === true;
     let lastData = null;  // letzte Nachricht vom ESP
-    let rows = [];        // aufbereitete Werte pro Band für Tooltip, Kennzahlen und Tabelle
+    let rows = [];        // Zielwerte pro Band { pre, post, diff } für Tooltip, Kennzahlen und Tabelle
     let hoverBand = null;
+    let frozen = false;
 
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
     const num = v => v.toFixed(1).replace('.', ',').replace('-', '−');
-    const formatFreq = f => (f >= 1000 ? `${String(f / 1000).replace('.', ',')} kHz` : `${f} Hz`);
-    const formatFreqShort = f => (f >= 1000 ? `${f / 1000}k` : `${f}`);
+    const formatFreq = f => (f >= 1000 ? `${String(Math.round(f / 100) / 10).replace('.', ',')} kHz` : `${Math.round(f)} Hz`);
+    const formatFreqShort = f => (f >= 1000 ? `${Math.round(f / 100) / 10}k` : `${Math.round(f)}`);
     const formatLevel = v => (v === null ? '–' : v <= RTA_FLOOR_DB ? '−∞' : `${num(v)} dBFS`);
     const formatDiff = v => (v === null ? '–' : `${v > 0.05 ? '+' : ''}${num(v)} dB`);
     const center = i => PAD.left + i * bandW + bandW / 2;
@@ -755,21 +762,10 @@ const rta = (() => {
         return el;
     }
 
-    // Geometrie setzen: als Attribut (überall) und als CSS (dort, wo der Browser es weich animiert)
-    function setPath(el, d) {
-        el.setAttribute('d', d);
-        el.style.d = `path("${d}")`;
-    }
-    function setCircle(el, cy, visible) {
-        el.setAttribute('cy', cy);
-        el.style.cy = `${cy}px`;
-        el.setAttribute('visibility', visible ? 'visible' : 'hidden');
-    }
-
-    // Balken zwischen Grundlinie y0 und Datenende y1, abgerundet nur am Datenende.
-    // Immer dieselbe Befehlsfolge, damit Übergänge (auch durch 0) weich animiert werden.
+    // Balken zwischen Grundlinie y0 und Datenende y1, abgerundet nur am Datenende
     function barPath(x, y0, y1, w) {
         const h = Math.abs(y1 - y0);
+        if (h < 0.5) return '';
         const r = Math.min(4, w / 2, h);
         const dir = y1 < y0 ? 1 : -1; // nach oben: +1
         const yr = y1 + dir * r;
@@ -782,75 +778,157 @@ const rta = (() => {
         const y = v => PAD.top + (range.max - clamp(v, range.min, range.max)) / (range.max - range.min) * plotH;
         const svg = svgEl('svg', { viewBox: `0 0 ${WIDTH} ${height}`, role: 'img', 'aria-label': label });
 
-        const columns = RTA_FREQUENCIES.map((_, i) =>
-            svgEl('rect', { class: 'rta-column', x: PAD.left + i * bandW + 2, y: PAD.top, width: bandW - 4, height: plotH, rx: 6 }, svg));
-
+        const columns = [];
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
+            columns.push(svgEl('rect', { class: 'rta-column', x: PAD.left + i * bandW + 2, y: PAD.top, width: bandW - 4, height: plotH, rx: 6 }, svg));
+        }
         for (let v = range.min; v <= range.max; v += range.step) {
             svgEl('line', { class: v === baseline ? 'axis' : 'grid', x1: PAD.left, x2: WIDTH - PAD.right, y1: y(v), y2: y(v) }, svg);
             svgEl('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v > 0 ? `+${v}` : `${v}`;
         }
-        RTA_FREQUENCIES.forEach((freq, i) => {
-            svgEl('text', { class: 'rta-band-label', x: center(i), y: height - 6, 'text-anchor': 'middle' }, svg).textContent = formatFreqShort(freq);
-        });
+        const labels = [];
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
+            labels.push(svgEl('text', { class: 'rta-band-label', x: center(i), y: height - 6, 'text-anchor': 'middle' }, svg));
+        }
 
         const marks = svgEl('g', {}, svg);
         // Hover-Flächen über die ganze Bandbreite (größer als die Markierungen)
-        RTA_FREQUENCIES.forEach((_, i) => {
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
             const hit = svgEl('rect', { class: 'hit', x: PAD.left + i * bandW, y: 0, width: bandW, height }, svg);
             hit.addEventListener('pointerenter', e => showTooltip(i, e));
             hit.addEventListener('pointermove', e => showTooltip(i, e));
             hit.addEventListener('pointerleave', hideTooltip);
-        });
+        }
 
         $(containerId).appendChild(svg);
-        return { y, marks, columns };
+        return { y, marks, columns, labels };
     }
 
     // Oberes Diagramm: Hantel pro Band
     const level = createFrame('rtaLevelChart', 230, RTA_LEVEL_RANGE, RTA_LEVEL_RANGE.min, 'Pegel pro Band vorher und nachher in dBFS');
-    const dumbbells = RTA_FREQUENCIES.map((_, i) => ({
-        connector: svgEl('path', { class: 'rta-connector', d: '' }, level.marks),
-        pre: svgEl('circle', { class: 'rta-pre', cx: center(i), cy: level.y(RTA_LEVEL_RANGE.min), r: 6, visibility: 'hidden' }, level.marks),
-        post: svgEl('circle', { class: 'rta-post', cx: center(i), cy: level.y(RTA_LEVEL_RANGE.min), r: 7, visibility: 'hidden' }, level.marks)
-    }));
+    const dumbbells = [];
+    for (let i = 0; i < RTA_BAND_COUNT; i++) {
+        dumbbells.push({
+            connector: svgEl('line', { class: 'rta-connector', x1: center(i), x2: center(i), y1: 0, y2: 0, visibility: 'hidden' }, level.marks),
+            pre: svgEl('circle', { class: 'rta-pre', cx: center(i), cy: 0, r: 6, visibility: 'hidden' }, level.marks),
+            post: svgEl('circle', { class: 'rta-post', cx: center(i), cy: 0, r: 7, visibility: 'hidden' }, level.marks)
+        });
+    }
 
     // Unteres Diagramm: Änderung als Balken ab 0 dB
     const diff = createFrame('rtaDiffChart', 150, RTA_DIFF_RANGE, 0, 'Änderung pro Band in dB');
     const diffBarW = Math.min(22, bandW * 0.4);
-    const diffBars = RTA_FREQUENCIES.map((_, i) => {
-        const bar = svgEl('path', { class: 'rta-bar rta-up', d: '' }, diff.marks);
-        setPath(bar, barPath(center(i) - diffBarW / 2, diff.y(0), diff.y(0), diffBarW));
-        return bar;
-    });
+    const diffBars = [];
+    for (let i = 0; i < RTA_BAND_COUNT; i++) {
+        diffBars.push(svgEl('path', { class: 'rta-bar rta-up', d: '' }, diff.marks));
+    }
 
-    // Tabelle (Zugänglichkeit + genaue Werte)
-    const tableCells = RTA_FREQUENCIES.map(freq => {
+    // Tabelle (Zugänglichkeit + genaue Werte), letzte Zeile = Ausgangspegel zum Vergleich
+    function tableRow(firstText) {
         const tr = document.createElement('tr');
-        const cells = [formatFreq(freq), '–', '–', '–'].map(text => {
+        const cells = [firstText, '–', '–', '–'].map(text => {
             const td = document.createElement('td');
             td.textContent = text;
             tr.appendChild(td);
             return td;
         });
         $('rtaTableBody').appendChild(tr);
-        return cells;
-    });
+        return { tr, cells };
+    }
+    const tableCells = [];
+    for (let i = 0; i < RTA_BAND_COUNT; i++) tableCells.push(tableRow('').cells);
+    const meterRow = tableRow('Ausgangspegel (gesamt)');
+    meterRow.tr.className = 'rta-meter-row';
 
-    function drawBand(i, row) {
+    // Beschriftungen an die (aus dem DSP gelesenen) Frequenzen anpassen
+    function relabel() {
+        freqs.forEach((f, i) => {
+            level.labels[i].textContent = formatFreqShort(f);
+            diff.labels[i].textContent = formatFreqShort(f);
+            tableCells[i][0].textContent = formatFreq(f);
+        });
+    }
+    relabel();
+
+    // --- Anzeige mit Glättung: Zielwerte (rows) werden in shown weich angefahren ---
+    const shown = Array.from({ length: RTA_BAND_COUNT }, () => ({ pre: null, post: null, diff: null }));
+    let lastFrame = null;
+    let animating = false;
+    let lastFrameRan = 0; // Zeitpunkt des letzten Animations-Frames (bzw. der Anforderung)
+
+    function step(current, target, k) {
+        if (target === null) return null;
+        if (current === null) return target; // erscheint: direkt an die Stelle, nicht von unten einfliegen
+        const next = current + (target - current) * k;
+        return Math.abs(target - next) < 0.05 ? target : next;
+    }
+
+    function drawBand(i) {
+        const s = shown[i];
         const d = dumbbells[i];
-        const preVisible = row.pre !== null && row.pre > RTA_FLOOR_DB;
-        const postVisible = row.post !== null && row.post > RTA_FLOOR_DB;
-        const yPre = level.y(preVisible ? row.pre : RTA_LEVEL_RANGE.min);
-        const yPost = level.y(postVisible ? row.post : RTA_LEVEL_RANGE.min);
-        setCircle(d.pre, yPre, preVisible);
-        setCircle(d.post, yPost, postVisible);
-        const x = center(i);
-        setPath(d.connector, `M${x},${yPre}L${x},${yPost}`);
+        const preVisible = s.pre !== null && s.pre > RTA_FLOOR_DB;
+        const postVisible = s.post !== null && s.post > RTA_FLOOR_DB;
+        const yPre = level.y(preVisible ? s.pre : RTA_LEVEL_RANGE.min);
+        const yPost = level.y(postVisible ? s.post : RTA_LEVEL_RANGE.min);
+        d.pre.setAttribute('cy', yPre);
+        d.pre.setAttribute('visibility', preVisible ? 'visible' : 'hidden');
+        d.post.setAttribute('cy', yPost);
+        d.post.setAttribute('visibility', postVisible ? 'visible' : 'hidden');
+        d.connector.setAttribute('y1', yPre);
+        d.connector.setAttribute('y2', yPost);
         d.connector.setAttribute('visibility', preVisible && postVisible ? 'visible' : 'hidden');
 
-        const value = row.diff === null ? 0 : row.diff;
-        setPath(diffBars[i], barPath(x - diffBarW / 2, diff.y(0), diff.y(value), diffBarW));
+        const value = s.diff === null ? 0 : s.diff;
+        diffBars[i].setAttribute('d', barPath(center(i) - diffBarW / 2, diff.y(0), diff.y(value), diffBarW));
         diffBars[i].setAttribute('class', `rta-bar ${value >= 0 ? 'rta-up' : 'rta-down'}`);
+    }
+
+    function frame(now) {
+        lastFrameRan = performance.now();
+        const dt = lastFrame === null ? 16 : Math.min(200, now - lastFrame);
+        lastFrame = now;
+        const k = reduceMotion ? 1 : 1 - Math.exp(-dt / RTA_SMOOTH_MS);
+        let moving = false;
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
+            const target = rows[i] || { pre: null, post: null, diff: null };
+            for (const key of ['pre', 'post', 'diff']) {
+                shown[i][key] = step(shown[i][key], target[key], k);
+                if (shown[i][key] !== target[key]) moving = true;
+            }
+            drawBand(i);
+        }
+        if (moving) {
+            requestAnimationFrame(frame);
+        } else {
+            animating = false;
+            lastFrame = null;
+        }
+    }
+
+    // Ohne Animation direkt auf die Zielwerte springen
+    function snapAll() {
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
+            const target = rows[i] || { pre: null, post: null, diff: null };
+            shown[i] = { pre: target.pre, post: target.post, diff: target.diff };
+            drawBand(i);
+        }
+    }
+
+    // Startet die weiche Animation. Kommen keine Animations-Frames an (Tab im Hintergrund,
+    // eingebettete Browser-Ansicht, Energiesparmodus), wird direkt gezeichnet, damit die
+    // Grafik nie auf alten Werten stehen bleibt.
+    function startAnimation() {
+        if (reduceMotion || document.hidden) {
+            snapAll();
+            return;
+        }
+        if (animating) {
+            if (performance.now() - lastFrameRan > 300) snapAll(); // Frames hängen -> direkt zeichnen
+            return;
+        }
+        animating = true;
+        lastFrameRan = performance.now();
+        requestAnimationFrame(frame);
     }
 
     function setStat(valueId, noteId, value, note) {
@@ -870,12 +948,12 @@ const rta = (() => {
         const min = valid.reduce((a, b) => (b.diff < a.diff ? b : a));
         const mean = valid.reduce((sum, r) => sum + r.diff, 0) / valid.length;
 
-        if (max.diff > 0.05) setStat('rtaStatBoost', 'rtaStatBoostBand', formatDiff(max.diff), `bei ${formatFreq(RTA_FREQUENCIES[max.i])}`);
+        if (max.diff > 0.05) setStat('rtaStatBoost', 'rtaStatBoostBand', formatDiff(max.diff), `bei ${formatFreq(freqs[max.i])}`);
         else setStat('rtaStatBoost', 'rtaStatBoostBand', 'keine');
-        if (min.diff < -0.05) setStat('rtaStatCut', 'rtaStatCutBand', formatDiff(min.diff), `bei ${formatFreq(RTA_FREQUENCIES[min.i])}`);
+        if (min.diff < -0.05) setStat('rtaStatCut', 'rtaStatCutBand', formatDiff(min.diff), `bei ${formatFreq(freqs[min.i])}`);
         else setStat('rtaStatCut', 'rtaStatCutBand', 'keine');
         setStat('rtaStatMean', 'rtaStatMeanNote', formatDiff(mean),
-            valid.length === RTA_FREQUENCIES.length ? 'über alle Bänder' : `über ${valid.length} von ${RTA_FREQUENCIES.length} Bändern`);
+            valid.length === RTA_BAND_COUNT ? 'über alle Bänder' : `über ${valid.length} von ${RTA_BAND_COUNT} Bändern`);
     }
 
     function showTooltip(band, event) {
@@ -883,7 +961,7 @@ const rta = (() => {
         [level, diff].forEach(chart => chart.columns.forEach((col, i) => col.classList.toggle('active', i === band)));
 
         const row = rows[band];
-        tooltip.innerHTML = `<strong>${formatFreq(RTA_FREQUENCIES[band])} · Kanal ${channel}</strong>` +
+        tooltip.innerHTML = `<strong>${formatFreq(freqs[band])} · Kanal ${channel}</strong>` +
             `<span class="rta-dot rta-dot-pre"></span>vorher: ${row ? formatLevel(row.pre) : '–'}<br>` +
             `<span class="rta-dot rta-dot-post"></span>nachher: ${row ? formatLevel(row.post) : '–'}<br>` +
             `Änderung: ${row ? formatDiff(row.diff) : '–'}`;
@@ -919,26 +997,29 @@ const rta = (() => {
         const muted = $('muteCheckbox').checked;
 
         let silentBands = 0;
-        rows = RTA_FREQUENCIES.map((_, i) => {
+        rows = [];
+        for (let i = 0; i < RTA_BAND_COUNT; i++) {
             const p = Number.isFinite(pre[i]) ? pre[i] : null;
             const q = Number.isFinite(post[i]) ? post[i] : null;
             const tooQuiet = p === null || p < RTA_SILENCE_DB;
             if (tooQuiet) silentBands++;
             const change = (tooQuiet || q === null || muted) ? null : q - p - gainOffset;
-            return { pre: p, post: q, diff: change };
-        });
+            rows.push({ pre: p, post: q, diff: change });
+            tableCells[i][1].textContent = formatLevel(p);
+            tableCells[i][2].textContent = formatLevel(q);
+            tableCells[i][3].textContent = formatDiff(change);
+        }
 
-        rows.forEach((row, i) => {
-            drawBand(i, row);
-            tableCells[i][1].textContent = formatLevel(row.pre);
-            tableCells[i][2].textContent = formatLevel(row.post);
-            tableCells[i][3].textContent = formatDiff(row.diff);
-        });
+        // Breitbandiger Ausgangspegel (gleiche Messstelle wie "nachher") zum Plausibilitäts-Vergleich
+        const meter = Number(channel === 'L' ? lastData.Left : lastData.Right);
+        meterRow.cells[2].textContent = Number.isFinite(meter) ? formatLevel(meter) : '−∞';
+
         updateStats();
+        startAnimation();
 
         if (muted) {
             setStatus(statusId, 'Ausgang ist stumm geschaltet – keine Änderung berechenbar.', 'info');
-        } else if (silentBands === RTA_FREQUENCIES.length) {
+        } else if (silentBands === RTA_BAND_COUNT) {
             setStatus(statusId, 'Kein Eingangssignal – die Änderung erscheint, sobald Musik läuft.', 'info');
         } else if (removeGains) {
             setStatus(statusId, `Herausgerechnet: Pre ${formatDiff(Number(gains.pre) || 0)}, Post ${formatDiff(Number(gains.post) || 0)}.`, 'info');
@@ -981,12 +1062,119 @@ const rta = (() => {
 
     $('muteCheckbox').addEventListener('change', render);
 
+    // Anzeige anhalten: neue Werte werden ignoriert, bis wieder fortgesetzt wird
+    const freezeButton = $('rtaFreeze');
+    freezeButton.addEventListener('click', () => {
+        frozen = !frozen;
+        freezeButton.setAttribute('aria-pressed', String(frozen));
+        freezeButton.textContent = frozen ? 'Anzeige fortsetzen' : 'Anzeige anhalten';
+        card.classList.toggle('is-frozen', frozen);
+        if (!frozen) render();
+    });
+
     setChannel(channel);
 
     return {
         update(data) {
+            if (frozen) return;
             lastData = data;
             render();
+        },
+
+        // Bandfrequenzen aus dem DSP übernehmen: { preL, preR, postL, postR } in Hz (0 = nicht lesbar)
+        setFrequencies(rtaFreqs) {
+            const info = $('rtaFreqInfo');
+            const blocks = rtaFreqs ? ['preL', 'preR', 'postL', 'postR'].map(key => rtaFreqs[key] || []) : [];
+            const readable = blocks.length === 4 && blocks.every(b => b.length === RTA_BAND_COUNT && b.every(f => f > 0));
+            if (!readable) {
+                info.textContent = 'Bandfrequenzen konnten nicht aus dem DSP gelesen werden – Anzeige nutzt Ersatzwerte. ' +
+                    'Läuft der DSP und ist der USBi abgezogen?';
+                info.dataset.type = 'warn';
+                return;
+            }
+            freqs = blocks[0].slice();
+            relabel();
+            // Alle 4 Messpunkte sollten gleich eingestellt sein, sonst ist vorher/nachher nicht vergleichbar
+            const mismatch = blocks.some(b => b.some((f, i) => Math.abs(f - freqs[i]) > Math.max(5, freqs[i] * 0.02)));
+            info.textContent = `Bänder (aus dem DSP gelesen): ${freqs.map(formatFreq).join(', ')}` +
+                (mismatch ? ' – ACHTUNG: Die 4 Diagnose-Blöcke haben unterschiedliche Frequenzen.' : '');
+            info.dataset.type = mismatch ? 'warn' : 'info';
+        }
+    };
+})();
+
+
+// -------------------------------------
+// Diagnose-Bypass: EQ, Kompressor, Expander, Limiter vorübergehend umgehen
+// Die Firmware schreibt dafür neutrale Werte in den DSP; nichts davon wird gespeichert.
+// -------------------------------------
+
+const DIAG_BYPASS_NAMES = { eq: 'EQ', comp: 'Kompressor', exp: 'Expander', limiter: 'Limiter' };
+
+const diagBypassUI = (() => {
+    const state = { eq: false, comp: false, exp: false, limiter: false };
+    const buttons = [...document.querySelectorAll('[data-bypass]')];
+    const statusId = 'rtaBypassStatus';
+
+    // Sprung-Chips der umgangenen Teile durchstreichen (eigene Klasse, damit der echte Bypass unberührt bleibt)
+    function chipsFor(key) {
+        if (key === 'eq') return [...document.querySelectorAll('[id^="chipFilter"]')];
+        if (key === 'comp' || key === 'exp') return [$('chipComp')];
+        if (key === 'limiter') return [$('chipLimiter')];
+        return [];
+    }
+
+    function show() {
+        buttons.forEach(btn => {
+            const active = state[btn.dataset.bypass];
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
+        // Kompressor-Chip nur durchstreichen, wenn Kompressor UND Expander umgangen sind
+        Object.keys(state).forEach(key => chipsFor(key).forEach(chip => chip.classList.remove('is-diag-bypassed')));
+        Object.keys(state).forEach(key => {
+            const on = key === 'comp' || key === 'exp' ? state.comp && state.exp : state[key];
+            if (on) chipsFor(key).forEach(chip => chip.classList.add('is-diag-bypassed'));
+        });
+
+        // Hinweis oben, damit ein vergessener Bypass auffällt
+        const names = Object.keys(state).filter(key => state[key]).map(key => DIAG_BYPASS_NAMES[key]);
+        setStatus('outputSystem', names.length
+            ? `Zur Diagnose umgangen: ${names.join(', ')} – nicht gespeichert, nach Neustart wieder aktiv.`
+            : '', 'warn');
+    }
+
+    // Antwort des ESP32 ("Umgangen: …" oder Fehler) erscheint unter den Knöpfen
+    function send() {
+        show();
+        sendPostRequest('/diagBypass', {
+            eq: state.eq ? 1 : 0,
+            comp: state.comp ? 1 : 0,
+            exp: state.exp ? 1 : 0,
+            limiter: state.limiter ? 1 : 0
+        }, statusId);
+    }
+
+    function setAll(value) {
+        Object.keys(state).forEach(key => { state[key] = value; });
+        send();
+    }
+
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+        state[btn.dataset.bypass] = !state[btn.dataset.bypass];
+        send();
+    }));
+    $('bypassAll').addEventListener('click', () => setAll(true));
+    $('bypassNone').addEventListener('click', () => setAll(false));
+
+    return {
+        // Zustand vom ESP32 übernehmen (z. B. nach dem Neuladen der Seite)
+        show(diag) {
+            if (!diag) return;
+            Object.keys(state).forEach(key => { state[key] = diag[key] === true; });
+            show();
+            const names = Object.keys(state).filter(key => state[key]).map(key => DIAG_BYPASS_NAMES[key]);
+            if (names.length) setStatus(statusId, `Umgangen: ${names.join(', ')}`, 'warn');
         }
     };
 })();
@@ -1073,6 +1261,8 @@ async function loadSettings() {
         compressorUI.show(settings.compressor);
 
         setStatus('outputSystem', '', 'info');
+        diagBypassUI.show(settings.diagBypass); // setzt ggf. den Hinweis oben
+        rta.setFrequencies(settings.rtaFreqs);  // Bandfrequenzen der Diagnose aus dem DSP
     } catch (err) {
         console.error('Einstellungen konnten nicht geladen werden:', err);
         setStatus('outputSystem', 'Einstellungen konnten nicht vom ESP32 geladen werden: ' + err.message, 'error');

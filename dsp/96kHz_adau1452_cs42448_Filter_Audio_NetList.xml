@@ -21,11 +21,11 @@
                 <Link pin="O_C9_A0_P1_out" dir="out" link="Link30" />
                 <Link pin="O_C9_A0_P2_out" dir="out" link="Link32" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3004" friendlyname="Pass thru S300 " cell="Level RTA2_3 " location="{X=-91, Y=65.56578} " Growth="8 " GrowthB="0">
+            <Algorithm name="LevelDetGrowS3004" friendlyname="Pass thru S300 " cell="Left_Before " location="{X=308, Y=1204.851} " Growth="8 " GrowthB="0">
                 <Link pin="I_C271_A0_P1_in" dir="in" link="Link30" />
                 <Link pin="O_C271_A0_P2_out" dir="out" link="Link31" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3005" friendlyname="Pass thru S300 " cell="Level RTA2_4 " location="{X=-91, Y=931.1887} " Growth="8 " GrowthB="0">
+            <Algorithm name="LevelDetGrowS3005" friendlyname="Pass thru S300 " cell="Right_Before " location="{X=318, Y=1427.617} " Growth="8 " GrowthB="0">
                 <Link pin="I_C274_A0_P1_in" dir="in" link="Link32" />
                 <Link pin="O_C274_A0_P2_out" dir="out" link="Link33" />
             </Algorithm>
@@ -141,26 +141,26 @@
                 <Link pin="I_C471_A0_P1_in" dir="in" link="Link24" />
                 <Link pin="O_C471_A0_P2_out" dir="out" link="Link36" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3001" friendlyname="Pass thru S300 " cell="Level RTA2_5 " location="{X=1638, Y=49.48103} " Growth="8 " GrowthB="0">
+            <Algorithm name="LevelDetGrowS3001" friendlyname="Pass thru S300 " cell="Left_After " location="{X=753, Y=1213.767} " Growth="8 " GrowthB="0">
                 <Link pin="I_C295_A0_P1_in" dir="in" link="Link35" />
                 <Link pin="O_C295_A0_P2_out" dir="out" link="Link34" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3006" friendlyname="Pass thru S300 " cell="Level RTA2_6 " location="{X=1886, Y=756.2607} " Growth="8 " GrowthB="0">
+            <Algorithm name="LevelDetGrowS3006" friendlyname="Pass thru S300 " cell="Right_After " location="{X=747, Y=1424.118} " Growth="8 " GrowthB="0">
                 <Link pin="I_C298_A0_P1_in" dir="in" link="Link36" />
                 <Link pin="O_C298_A0_P2_out" dir="out" link="Link37" />
             </Algorithm>
-            <Algorithm name="SingleBandLevelDetS3001" friendlyname="Single Band " cell="Ch1_Meter " location="{X=2120, Y=222.9462} " Growth="0 " GrowthB="0">
+            <Algorithm name="SingleBandLevelDetS3001" friendlyname="Single Band " cell="Ch1_Meter " location="{X=1463, Y=1208.661} " Growth="0 " GrowthB="0">
                 <Link pin="I_C307_A0_P1_in" dir="in" link="Link34" />
                 <Link pin="O_C307_A0_P2_out" dir="out" link="Link6" />
             </Algorithm>
-            <Algorithm name="SingleBandLevelDetS3002" friendlyname="Single Band " cell=" Ch2_Meter " location="{X=2292, Y=392.2175} " Growth="0 " GrowthB="0">
+            <Algorithm name="SingleBandLevelDetS3002" friendlyname="Single Band " cell=" Ch2_Meter " location="{X=1463, Y=1417.217} " Growth="0 " GrowthB="0">
                 <Link pin="I_C465_A0_P1_in" dir="in" link="Link37" />
                 <Link pin="O_C465_A0_P2_out" dir="out" link="Link29" />
             </Algorithm>
-            <Algorithm name="ICOutADAU145X1" friendlyname="Output " cell="OUT_L " location="{X=2220, Y=285.9055} " Growth="1 " GrowthB="0">
+            <Algorithm name="ICOutADAU145X1" friendlyname="Output " cell="OUT_L " location="{X=1606, Y=1282.334} " Growth="1 " GrowthB="0">
                 <Link pin="I_C94_A0_P1_in" dir="in" link="Link6" />
             </Algorithm>
-            <Algorithm name="ICOutADAU145X2" friendlyname="Output " cell="OUT_R " location="{X=2411, Y=573.7197} " Growth="1 " GrowthB="0">
+            <Algorithm name="ICOutADAU145X2" friendlyname="Output " cell="OUT_R " location="{X=1611, Y=1484.434} " Growth="1 " GrowthB="0">
                 <Link pin="I_C460_A0_P1_in" dir="in" link="Link29" />
             </Algorithm>
         </Schematic>

@@ -157,7 +157,8 @@ h2 {
     color: #fff;
 }
 
-.chip.is-bypassed:not(.active) {
+.chip.is-bypassed:not(.active),
+.chip.is-diag-bypassed:not(.active) {
     color: var(--muted);
     text-decoration: line-through;
 }
@@ -404,6 +405,12 @@ button:disabled:hover {
 
 .status[data-type="error"] {
     color: var(--danger);
+}
+
+/* Hinweis, z. B. vorübergehender Diagnose-Bypass */
+.status[data-type="warn"] {
+    color: #a15c07;
+    font-weight: 600;
 }
 
 .status:empty {
@@ -852,6 +859,60 @@ input:checked + .slider:before {
     border-color: var(--text);
 }
 
+/* Diagnose-Bypass: Knöpfe zum vorübergehenden Umgehen */
+.rta-bypass {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+}
+
+.rta-bypass-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.rta-bypass-label small {
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.rta-bypass-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.rta-bypass-buttons .toggle-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.rta-bypass-sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--border);
+}
+
+.rta-bypass .status {
+    margin-top: 6px;
+}
+
+/* Anzeige angehalten: Diagramme leicht gedimmt */
+#sectionRta.is-frozen .rta-chart,
+#sectionRta.is-frozen .rta-stats {
+    opacity: 0.6;
+}
+
+.rta-links {
+    display: flex;
+    gap: 16px;
+}
+
 /* Kennzahlen */
 .rta-stats {
     display: grid;
@@ -996,24 +1057,18 @@ input:checked + .slider:before {
 .rta-chart .rta-bar.rta-up { fill: var(--rta-up); }
 .rta-chart .rta-bar.rta-down { fill: var(--rta-down); }
 
-/* Weiche Übergänge der Live-Werte (Browser ohne CSS-Geometrie springen einfach) */
-.rta-chart .rta-pre,
-.rta-chart .rta-post {
-    transition: cy 0.25s ease-out;
+/* Weiche Übergänge der Live-Werte macht app.js (requestAnimationFrame), keine CSS-Transitions:
+   die würden zusätzlich glätten und funktionieren nicht in allen Browsern (z. B. Safari). */
+
+/* Vergleichszeile in der Tabelle */
+.rta-table .rta-meter-row td {
+    color: var(--muted);
+    border-bottom: none;
+    border-top: 2px solid var(--border);
 }
 
-.rta-chart .rta-connector,
-.rta-chart .rta-bar {
-    transition: d 0.25s ease-out, fill 0.25s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .rta-chart .rta-pre,
-    .rta-chart .rta-post,
-    .rta-chart .rta-connector,
-    .rta-chart .rta-bar {
-        transition: none;
-    }
+.rta-freq-info {
+    font-size: 12px;
 }
 
 .rta-options {

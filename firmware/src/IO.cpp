@@ -139,6 +139,34 @@ void GlobalData::Meter::readRtaBands(uint16_t startAddress, float *target)
     }
 }
 
+// Mittenfrequenz eines Bandpasses aus seinen Koeffizienten (SigmaDSP speichert A1/A2 mit invertiertem Vorzeichen).
+// Bandpass (RBJ): a2 = (1 - alpha) / (1 + alpha), a1 = -2 cos(w) / (1 + alpha)
+static float bandpassCenterHz(float storedA1, float storedA2)
+{
+    const float a2 = -storedA2;
+    if (!isfinite(storedA1) || !isfinite(a2) || a2 <= -1.0f || a2 >= 1.0f)
+    {
+        return 0.0f;
+    }
+    const float alpha = (1.0f - a2) / (1.0f + a2);
+    const float cosW = constrain(storedA1 * (1.0f + alpha) / 2.0f, -1.0f, 1.0f);
+    return acosf(cosW) * DSP_SAMPLINGFREQ / (2.0f * PI);
+}
+
+void GlobalData::Meter::readRtaFrequencies(float freqs[4][NUM_RTA_BANDS])
+{
+    const uint16_t outAddresses[4] = {dspAdressRtaPreL, dspAdressRtaPreR, dspAdressRtaPostL, dspAdressRtaPostR};
+    for (uint8_t block = 0; block < 4; block++)
+    {
+        const uint16_t coeffStart = outAddresses[block] - NUM_RTA_BANDS * 5; // Koeffizienten liegen vor _RTA_Out_0
+        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+        {
+            const uint16_t base = coeffStart + band * 5; // B2, B1, B0, A2, A1
+            freqs[block][band] = bandpassCenterHz(dspReadRegister(base + 4), dspReadRegister(base + 3));
+        }
+    }
+}
+
 void GlobalData::Meter::updateRtaValues()
 {
     readRtaBands(dspAdressRtaPreL, rtaPreL);
@@ -390,8 +418,11 @@ void GlobalData::Limiter::setThresholdDb(float value)
 
 float GlobalData::Limiter::getOffsetDb() const
 {
-    return enabled ? (MAIN_THRESHOLD_DB - thresholdDb) : OFF_OFFSET_DB;
+    return (enabled && !diagBypass) ? (MAIN_THRESHOLD_DB - thresholdDb) : OFF_OFFSET_DB;
 }
+
+bool GlobalData::Limiter::getDiagBypass() const { return diagBypass; }
+void GlobalData::Limiter::setDiagBypass(bool value) { diagBypass = value; }
 
 // Schreibt einen einzelnen 8.24-Wert per Safeload an die Zieladresse
 static void writeSingleSafeload(GlobalData::Safeload *safeload, uint16_t targetAddress, float value)
@@ -437,6 +468,11 @@ void GlobalData::Compressor::setCompEnabled(bool value) { compEnabled = value; }
 bool GlobalData::Compressor::getExpEnabled() const { return expEnabled; }
 void GlobalData::Compressor::setExpEnabled(bool value) { expEnabled = value; }
 
+bool GlobalData::Compressor::getDiagBypassComp() const { return diagBypassComp; }
+void GlobalData::Compressor::setDiagBypassComp(bool value) { diagBypassComp = value; }
+bool GlobalData::Compressor::getDiagBypassExp() const { return diagBypassExp; }
+void GlobalData::Compressor::setDiagBypassExp(bool value) { diagBypassExp = value; }
+
 const GlobalData::Compressor::Band &GlobalData::Compressor::getBand(uint8_t index) const
 {
     return bands[index < NUM_BANDS ? index : 0];
@@ -458,12 +494,12 @@ float GlobalData::Compressor::gainDb(uint8_t index, float inputDb) const
 {
     const Band &band = getBand(index);
     float gain = 0.0f;
-    if (compEnabled && inputDb > band.threshold)
+    if (compEnabled && !diagBypassComp && inputDb > band.threshold)
     {
         // Ausgang = Schwelle + (Eingang - Schwelle) / Ratio
         gain -= (inputDb - band.threshold) * (1.0f - 1.0f / band.ratio);
     }
-    if (expEnabled && inputDb < band.expThreshold)
+    if (expEnabled && !diagBypassExp && inputDb < band.expThreshold)
     {
         // Expansion 1:2: pro dB unter der Schwelle 1 dB zusätzliche Absenkung (begrenzt)
         const float maxAttenuation = EXP_MAX_ATT_DB; // Kopie: static constexpr nicht per Referenz an min() übergeben

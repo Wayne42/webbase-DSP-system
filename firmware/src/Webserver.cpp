@@ -48,6 +48,7 @@ void setupHTTPWebServer(void)
     httpServer.on("/compressor", HTTP_POST, handleCompressor); // compEnabled, expEnabled, expN, thrN, ratioN (N = 1...4)
     httpServer.on("/settings", HTTP_GET, handleGetSettings);   // gespeicherter Stand als JSON
     httpServer.on("/applyAll", HTTP_POST, handleApplyAll);     // alle Einstellungen erneut an den DSP senden
+    httpServer.on("/diagBypass", HTTP_POST, handleDiagBypass); // Diagnose: eq, comp, exp, limiter (0/1), nicht gespeichert
 
     httpServer.begin(); // Start the httpServer
     // Debbug Print
@@ -453,9 +454,83 @@ void handleGetSettings()
 {
     JsonDocument doc;
     settingsToJson(doc);
+
+    // Diagnose-Bypass mitschicken (gehört nicht zu den gespeicherten Einstellungen)
+    JsonObject diag = doc["diagBypass"].to<JsonObject>();
+    diag["eq"] = globalData->getEqDiagBypass();
+    diag["comp"] = globalData->getCompressorPtr()->getDiagBypassComp();
+    diag["exp"] = globalData->getCompressorPtr()->getDiagBypassExp();
+    diag["limiter"] = globalData->getLimiterPtr()->getDiagBypass();
+
+    // Mittenfrequenzen der Diagnose-Bänder, direkt aus dem DSP gelesen (zeigt auch, ob das Lesen per SPI klappt)
+    float freqs[4][NUM_RTA_BANDS];
+    globalData->getMeterPtr()->readRtaFrequencies(freqs);
+    const char *blockNames[4] = {"preL", "preR", "postL", "postR"};
+    JsonObject rtaFreqs = doc["rtaFreqs"].to<JsonObject>();
+    for (uint8_t block = 0; block < 4; block++)
+    {
+        JsonArray arr = rtaFreqs[blockNames[block]].to<JsonArray>();
+        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+        {
+            arr.add(roundf(freqs[block][band]));
+        }
+    }
+
     String json;
     serializeJson(doc, json);
     httpServer.send(200, "application/json", json);
+}
+
+// Handle POST requests to "/diagBypass": eq, comp, exp, limiter (0/1)
+// Umgeht Komponenten vorübergehend für die Diagnose. Wird NICHT gespeichert, nach einem Neustart ist alles aktiv.
+void handleDiagBypass()
+{
+    if (!(httpServer.hasArg("eq") && httpServer.hasArg("comp") && httpServer.hasArg("exp") && httpServer.hasArg("limiter")))
+    {
+        httpServer.send(400, "text/plain", "Fehler: Argumente eq, comp, exp, limiter fehlen");
+        return;
+    }
+    const bool eq = httpServer.arg("eq").toInt() == 1;
+    const bool comp = httpServer.arg("comp").toInt() == 1;
+    const bool exp = httpServer.arg("exp").toInt() == 1;
+    const bool lim = httpServer.arg("limiter").toInt() == 1;
+
+    if (eq != globalData->getEqDiagBypass())
+    {
+        globalData->setEqDiagBypass(eq);
+        for (uint8_t i = 0; i < NUM_FILTERS; i++)
+        {
+            globalData->getFilterPtr(i)->setHasChangedBypassed(true); // schreibt neutral bzw. die echten Werte
+        }
+    }
+
+    auto *compressor = globalData->getCompressorPtr();
+    if (comp != compressor->getDiagBypassComp() || exp != compressor->getDiagBypassExp())
+    {
+        compressor->setDiagBypassComp(comp);
+        compressor->setDiagBypassExp(exp);
+        compressor->setHasChanged(true);
+    }
+
+    auto *limiter = globalData->getLimiterPtr();
+    if (lim != limiter->getDiagBypass())
+    {
+        limiter->setDiagBypass(lim);
+        limiter->setHasChanged(true);
+    }
+
+    String bypassed;
+    if (eq) bypassed += "EQ, ";
+    if (comp) bypassed += "Kompressor, ";
+    if (exp) bypassed += "Expander, ";
+    if (lim) bypassed += "Limiter, ";
+    if (bypassed.isEmpty())
+    {
+        httpServer.send(200, "text/plain", "Alles aktiv");
+        return;
+    }
+    bypassed.remove(bypassed.length() - 2);
+    httpServer.send(200, "text/plain", "Umgangen: " + bypassed);
 }
 
 // Handle POST requests to "/applyAll": alle Einstellungen erneut an den DSP senden

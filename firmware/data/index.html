@@ -252,6 +252,21 @@
                 <p class="hint">Vergleicht jedes Band direkt nach dem Eingang (vorher) mit dem Signal kurz vor
                     dem Ausgang (nachher). So siehst du, was die ganze Kette pro Band macht.</p>
 
+                <div class="rta-bypass">
+                    <span class="rta-bypass-label">Zum Vergleich umgehen
+                        <small>(vorübergehend, wird nicht gespeichert)</small></span>
+                    <div class="rta-bypass-buttons" role="group" aria-label="Komponenten umgehen">
+                        <button class="toggle-btn" data-bypass="eq" aria-pressed="false">EQ</button>
+                        <button class="toggle-btn" data-bypass="comp" aria-pressed="false">Kompressor</button>
+                        <button class="toggle-btn" data-bypass="exp" aria-pressed="false">Expander</button>
+                        <button class="toggle-btn" data-bypass="limiter" aria-pressed="false">Limiter</button>
+                        <span class="rta-bypass-sep" aria-hidden="true"></span>
+                        <button class="toggle-btn" id="bypassAll">Alles umgehen</button>
+                        <button class="toggle-btn" id="bypassNone">Alles aktiv</button>
+                    </div>
+                    <p id="rtaBypassStatus" class="status"></p>
+                </div>
+
                 <div class="rta-stats">
                     <div class="rta-stat">
                         <span class="rta-stat-label">Größte Anhebung</span>
@@ -297,9 +312,13 @@
                         <input type="checkbox" id="rtaRemoveGains">
                         Pre-/PostGain herausrechnen (nur Kompressor, EQ, Limiter)
                     </label>
-                    <button id="rtaTableToggle" class="link-btn" aria-expanded="false">Als Tabelle</button>
+                    <span class="rta-links">
+                        <button id="rtaFreeze" class="link-btn" aria-pressed="false">Anzeige anhalten</button>
+                        <button id="rtaTableToggle" class="link-btn" aria-expanded="false">Als Tabelle</button>
+                    </span>
                 </div>
                 <p id="rtaStatus" class="status"></p>
+                <p id="rtaFreqInfo" class="status rta-freq-info"></p>
 
                 <div class="rta-table-wrap" id="rtaTableWrap" hidden>
                     <table class="rta-table">
