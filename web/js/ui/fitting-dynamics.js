@@ -3,21 +3,26 @@
 // der Ansicht "Kalibrierung & Hörtest", jeweils mit Live-Diagramm der Pegel aus dem DSP
 // -------------------------------------
 
-import { FITTING, HISS_TEST, RTA_BAND_COUNT } from '../config.js';
+import { FITTING, HISS_TEST, RTA_BAND_COUNT, TEST_BANDS } from '../config.js';
 import { $ } from './dom.js';
-import { createSliderTest } from '../services/slider-test.js';
+import { sleep } from '../services/wait.js';
 import { dbToBandRaw } from '../logic/dsp-levels.js';
 import { averageBands, combineChannels, combineRaw } from '../logic/rta.js';
 import { loudRange, sumBandsDb } from '../logic/fitting.js';
+import { formatFreq } from '../logic/numbers.js';
 import { createLiveLevels } from './charts/live-levels.js';
 import { createSliderPanel } from './slider-panel.js';
 
 const LOUD_BANDS = FITTING.compBands.map(band => band.testBand);
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// getRoom(), getThresholds(): Messwerte der früheren Schritte; watchMeter(handler): Messwerte abonnieren -> Stopp-Funktion
-// onLoud([{ level, atMax } je Kompressor-Band] | null), onHiss({ bands } | null): null = übersprungen
-export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, getRoom, getThresholds, onLoud, onHiss }) {
+// Gemeinsame Argumente aller Schritte: siehe ui/fitting.js
+export function initDynamicsSteps({ api, store, actions, data, onClick, runTest, complete }) {
+    const { watchMeter } = actions;
+    const finish = (step, name, value) => {
+        data.save(name, value || { skipped: true });
+        return complete(step);
+    };
+
     const createChart = id => createLiveLevels({ raw: true, container: $(id), tooltip: $('fitTooltip'), card: $('fitCard') });
     const loudChart = createChart('fitLoudChart');
     const hissChart = createChart('fitHissChart');
@@ -34,8 +39,8 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
     }
 
     // --- Laut, aber noch angenehm ---
-    const panel = createSliderPanel({
-        container: $('fitLoudPanel'), bands: LOUD_BANDS,
+    const createTest = createSliderPanel({
+        api, container: $('fitLoudPanel'),
         texts: {
             hint: 'Schieb den Regler langsam nach rechts, bis der Ton <strong>laut, aber noch angenehm</strong> ist. Nicht weiter.',
             ok: 'Laut, aber angenehm',
@@ -52,13 +57,11 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         loudChart.clear();
     }
     onClick('fitLoudStart', async () => {
-        const { bandOffsets } = getRoom();
-        const thresholds = getThresholds();
-        const test = createSliderTest({
-            api, bands: LOUD_BANDS, getRange: band => loudRange(thresholds[band].level, bandOffsets[band]),
-            onBand: state => panel.showBand(state, LOUD_BANDS.length)
-        });
-        panel.connect(test);
+        const test = createTest(LOUD_BANDS.map(band => {
+            const { freq } = TEST_BANDS[band];
+            const range = loudRange(data.hearing.thresholds[band].level, data.room.bandOffsets[band]);
+            return { label: formatFreq(freq), signal: { type: 'band', freq }, ...range };
+        }));
         loudChart.restart();
         // Nur der Ausgang: Am Eingang liegt während der Töne nichts Interessantes an
         stopWatching = watchMeter(({ raw: { Rta } }) => loudChart.update([], combineRaw(Rta.postL, Rta.postR)));
@@ -66,12 +69,13 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         try {
             result = await runTest(test, setLoudRunning);
         } finally {
-            panel.connect(null);
             stop();
         }
-        if (result) await onLoud(LOUD_BANDS.map(band => ({ level: result.thresholds[band].level, atMax: result.thresholds[band].notHeard })));
+        if (!result) return;
+        const bands = result.map(({ level, notHeard }) => ({ level, atMax: notHeard }));
+        await finish('fitLoud', 'loud', { bands });
     });
-    onClick('fitLoudSkip', () => onLoud(null));
+    onClick('fitLoudSkip', () => finish('fitLoud', 'loud', null));
 
     // --- Grundrauschen ---
     const hissText = $('fitHissText');
@@ -106,7 +110,7 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
             hissText.textContent = '';
             throw new Error('Am Eingang ist noch Musik oder ein anderes Signal. Bitte pausieren und noch einmal messen.');
         }
-        hiss = { bands, scaled: true };
+        hiss = { bands };
         hissChart.setMarks(FITTING.compBands.reduce((marks, { bands: indexes }) => {
             const limit = sumBandsDb(indexes.map(i => bands[i])) + FITTING.expAboveHissDb;
             indexes.forEach(i => { marks[i] = limit > HISS_TEST.drawFromDb ? dbToBandRaw(limit) : null; });
@@ -116,8 +120,8 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         $('fitHissStart').textContent = 'Noch einmal messen';
         $('fitHissNext').hidden = false;
     });
-    onClick('fitHissNext', () => onHiss(hiss));
-    onClick('fitHissSkip', () => onHiss(null));
+    onClick('fitHissNext', () => finish('fitHiss', 'hiss', hiss));
+    onClick('fitHissSkip', () => finish('fitHiss', 'hiss', null));
 
     return {
         showLoud,

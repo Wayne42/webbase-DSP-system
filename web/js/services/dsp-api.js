@@ -4,7 +4,7 @@
 // Jede Funktion liefert ein Promise mit dem Antworttext des ESP32 (bzw. den Einstellungen).
 // -------------------------------------
 
-const numberList = (values, digits = 1) => values.map(value => value.toFixed(digits)).join(',');
+const round = (value, digits = 1) => Number(value.toFixed(digits)); // der Befehl darf höchstens 512 Bytes lang sein
 
 export function createDspApi(transport) {
     const send = async (path, args) => (await transport.request(path, args)).text || '';
@@ -62,21 +62,14 @@ export function createDspApi(transport) {
         resetTestSignal: () => send('/testSignal', { type: 'reset' }),
         stopTestSignal: () => send('/testSignal', { type: 'off' }),
 
-        // calibration: { offset, table } wie in logic/calibration.js; null löscht die Kalibrierung
-        setCalibration(calibration) {
-            if (!calibration) return send('/calibration', { valid: 0 });
-            const { offset, table } = calibration;
-            return send('/calibration', {
-                valid: 1, offset: Number(offset.toFixed(1)),
-                ...(table && {
-                    level: table.level.toFixed(1), mic: table.mic.toFixed(1), micOffset: table.micOffset.toFixed(1),
-                    bandLevels: numberList(table.bandLevels), bandMics: numberList(table.bandMics),
-                    bandRaws: numberList(table.bandRaws, 5)
-                })
-            });
-        },
+        // Einmessen: { offset, table } wie in logic/calibration.js. Der ESP32 bewahrt die Werte nur auf und liefert sie mit den Einstellungen.
+        setCalibration: ({ offset, table }) => send('/calibration', {
+            valid: true, offset: round(offset), level: round(table.level), mic: round(table.mic), micOffset: round(table.micOffset),
+            bandLevels: table.bandLevels.map(value => round(value)), bandMics: table.bandMics.map(value => round(value)),
+            bandRaws: table.bandRaws.map(value => round(value, 5))
+        }),
 
         // Hörschwelle je Band in dB SPL (für die Diagnose)
-        setHearing: thresholds => send('/hearing', { thresholds: numberList(thresholds) })
+        setHearing: thresholds => send('/hearing', { thresholds: thresholds.map(value => round(value)) })
     };
 }

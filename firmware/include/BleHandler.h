@@ -8,7 +8,7 @@
  *   Befehl   (write, verschlüsselt): JSON {"id": 7, "path": "/filter3", "args": {"freq3": 1000, ...}}
  *                                    max. 512 Bytes, lange Writes werden vom BLE-Stack zusammengesetzt
  *   Antwort  (notify):  JSON {"id": 7, "status": 200, "text": "..."} bzw. {"id": 7, "status": 200, "json": {...}}
- *   Messwerte (notify): Binärformat aus Meter::getBinary(), alle 250 ms, solange abonniert
+ *   Messwerte (notify): Binärformat aus meterRead() (Meter.h), alle 250 ms, solange abonniert
  *
  * Notifications sind auf (MTU - 3) Bytes begrenzt, deshalb wird jede Nachricht in Stücke geteilt:
  *   Byte 0: Bit 7 = letztes Stück, Bit 6 = erstes Stück, Bit 0...5 = laufende Nummer (0...63, läuft über);

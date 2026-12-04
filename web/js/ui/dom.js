@@ -11,6 +11,12 @@ export function setStatus(elementOrId, text, type = 'info') {
     el.dataset.type = type;
 }
 
+// Auswahl aus mehreren Knöpfen: den aktiven hervorheben
+export const setPressed = (buttons, isActive) => buttons.forEach(button => {
+    button.classList.toggle('active', isActive(button));
+    button.setAttribute('aria-pressed', String(isActive(button)));
+});
+
 // Befehl ausführen und das Ergebnis in der Statuszeile zeigen ("Sende …" -> "✓ Antwort" / "Fehler: …").
 // action: Funktion, die ein Promise mit dem Antworttext liefert. Gibt true bei Erfolg zurück.
 export async function runCommand(statusId, action) {

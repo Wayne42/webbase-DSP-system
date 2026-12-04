@@ -18,8 +18,7 @@
 // Die Zahlen selbst (5 dB, 15 dB, ...) stehen in config.js unter FITTING, mit Herkunft und Anleitung zum Ändern.
 // -------------------------------------
 
-import { COMP_LIMITS, FITTING, TEST_BANDS } from '../config.js';
-import { testRange } from './hearing-test.js';
+import { COMP_LIMITS, FITTING, HEARING_TEST, TEST_BANDS } from '../config.js';
 import { dbToPower, powerToDb } from './levels.js';
 import { clamp } from './numbers.js';
 
@@ -36,6 +35,15 @@ const roundHalf = value => Math.round(value * 2) / 2;
 // Nie unter 0 dB: Wer sehr gut hört, braucht keine Anhebung, aber auch keine Absenkung.
 export const computePreGain = noiseLevel =>
     roundHalf(clamp(noiseLevel - FITTING.quietInputDb - FITTING.postGainDb, 0, FITTING.maxPreGainDb));
+
+// Regler im Hörtest für ein Band (dBFS). bandOffset: dB SPL am Hörplatz = Pegel + bandOffset
+// Die Obergrenze ist in dB SPL festgelegt, der DSP braucht dBFS. Umgestellt: Pegel = dB SPL - bandOffset
+//   Beispiel Versatz 95: höchstens 85 - 95 = -10, aber die Firmware erlaubt nur -15 dBFS
+// Der Regler beginnt unhörbar ganz links: Wer sich von unten nähert, weiß noch nicht, worauf er hört, und rät weniger mit.
+export function hearingRange(bandOffset) {
+    const max = Math.min(HEARING_TEST.levelMaxDb, Math.floor(HEARING_TEST.maxSpl - bandOffset));
+    return { min: HEARING_TEST.levelMinDb, max, start: HEARING_TEST.levelMinDb };
+}
 
 // Hörschwellen in dB SPL und Hörverlust je Band.
 //   Hörschwelle (dB SPL) = eingestellter Pegel beim Hörtest (dBFS) + Versatz des Bands
@@ -83,7 +91,7 @@ export const sumBandsDb = levels => powerToDb(levels.reduce((sum, level) => sum 
 
 // Regler für die Obergrenze (dBFS): von der Hörschwelle bis zur lautesten erlaubten Stelle, Start gut hörbar, aber leise
 export function loudRange(thresholdLevel, bandOffset) {
-    const { max } = testRange(bandOffset);
+    const { max } = hearingRange(bandOffset);
     const min = Math.min(Math.round(thresholdLevel), max - 10);
     return { min, max, start: Math.min(min + 10, max) };
 }

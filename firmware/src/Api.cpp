@@ -1,312 +1,195 @@
 /****************************************************************************
- * Filename:    Api.cpp
- * Description: Befehle der Weboberfläche (Mute, Filter, Gains, Limiter, Kompressor,
- *              Einstellungen, Diagnose-Bypass). Sie kommen per Bluetooth an.
- *              Die Befehle setzen nur Werte und Änderungs-Flags; geschrieben wird der
- *              DSP in applyChangesToDsp() aus loop().
- * License:     GPL-3.0 License
+ * Befehle der Weboberfläche ausführen, siehe Api.h
+ * Jeder Befehl: Argumente prüfen, Wert merken, in den DSP schreiben, Speichern anmelden.
+ * License: GPL-3.0 License
  ****************************************************************************/
 
+#include <initializer_list>
 #include "Api.h"
-#include "IO.h"
-#include "DSPSignals.h"
+#include "Meter.h"
+#include "Settings.h"
+#include "Sound.h"
 #include "TestSignal.h"
-
-// -------------------------------------
-// Argumente (JSON-Objekt aus dem Bluetooth-Befehl)
-// -------------------------------------
-bool ApiArgs::has(const String &key) const
-{
-    return !obj[key].isNull();
-}
-
-String ApiArgs::get(const String &key) const
-{
-    JsonVariantConst value = obj[key];
-    if (value.isNull())
-        return "";
-    if (value.is<bool>())
-        return value.as<bool>() ? "1" : "0";
-    if (value.is<const char *>())
-        return value.as<const char *>();
-    String text; // Zahl -> Text
-    serializeJson(value, text);
-    return text;
-}
 
 // -------------------------------------
 // Hilfsfunktionen
 // -------------------------------------
-static ApiResult ok(const String &text) { return {200, text, false}; }
-static ApiResult badRequest(const String &text) { return {400, "Fehler: " + text, false}; }
+static ApiResult ok(const String &text) { return {200, text}; }
+static ApiResult badRequest(const String &text) { return {400, "Fehler: " + text}; }
 
-static String filterValuesText(const GlobalData::Filter &filter)
+static bool hasAll(JsonObjectConst args, std::initializer_list<String> keys)
 {
-    return "Frequenz: " + String(filter.getFreq()) + " Gain: " + String(filter.getGain()) + " Q: " + String(filter.getQ());
+    for (const String &key : keys)
+        if (args[key].isNull())
+            return false;
+    return true;
 }
+static float number(JsonObjectConst args, const String &key) { return args[key].as<float>(); }
+static bool isOn(JsonObjectConst args, const String &key) { return args[key].as<int>() == 1; }
 
-// Nummer aus "/filter3" bzw. "/bypassFilter3" -> Index 2, sonst -1
-static int filterIndexFromPath(const String &path, const String &prefix)
+// Nummer aus "/filter3" bzw. "/bypassFilter3", 0 = passt nicht
+static uint8_t filterNumber(const String &path, const String &prefix)
 {
-    if (!path.startsWith(prefix))
-        return -1;
-    const int number = path.substring(prefix.length()).toInt();
-    return (number >= 1 && number <= NUM_FILTERS) ? number - 1 : -1;
+    const long n = path.startsWith(prefix) ? path.substring(prefix.length()).toInt() : 0;
+    return n >= 1 && n <= NUM_FILTERS ? n : 0;
 }
 
 // -------------------------------------
-// Einzelne Befehle
+// Klang
 // -------------------------------------
-static ApiResult apiMute(const ApiArgs &args)
+static ApiResult apiMute(JsonObjectConst args) // mute: 0 = stumm, 1 = Ton an
 {
-    if (!args.has("mute"))
+    if (!hasAll(args, {"mute"}))
         return badRequest("Argument mute fehlt");
-    auto *mute = globalData->getMute1Ptr();
-    mute->setMute(args.get("mute").toInt() == 0 ? 0 : 1); // 0 = stumm, 1 = Ton an
-    mute->setHasChanged(true);
-    if (mute->getMute() == 0)
+    sound.muted = args["mute"].as<int>() == 0;
+    writeMute();
+    if (sound.muted)
         testSignalStop(); // stumm heißt auch: kein Testton
     settingsMarkChanged();
-    return ok(mute->getMute() == 0 ? "Mute On" : "Mute Off");
+    return ok(sound.muted ? "Mute On" : "Mute Off");
 }
 
-static ApiResult apiFilter(uint8_t index, const ApiArgs &args)
+static ApiResult apiGain(JsonObjectConst args, const char *key, const char *label, float &gainDb, void (*write)())
 {
-    const String n = String(index + 1);
-    if (!(args.has("freq" + n) && args.has("gain" + n) && args.has("q" + n)))
-        return badRequest("Argumente für Filter" + n + " fehlen");
-
-    auto *filter = globalData->getFilterPtr(index);
-    filter->setFreq(args.get("freq" + n).toFloat());
-    filter->setGain(args.get("gain" + n).toFloat());
-    filter->setQ(args.get("q" + n).toFloat());
-    filter->setBypass(0);        // neue Werte heben den Bypass auf (wie in der Weboberfläche)
-    filter->setHasChanged(true);
-    settingsMarkChanged();
-
-    if (!filter->hasDSPAddresses())
-        return ok(filterValuesText(*filter) + " (Filter" + n + " hat noch keine DSP-Adressen)");
-    return ok(filterValuesText(*filter));
-}
-
-static ApiResult apiFilterBypass(uint8_t index, const ApiArgs &args)
-{
-    const String n = String(index + 1);
-    if (!args.has("bypass" + n))
-        return badRequest("Argument bypass" + n + " fehlt");
-
-    auto *filter = globalData->getFilterPtr(index);
-    filter->setBypass(args.get("bypass" + n).toInt() == 1 ? 1 : 0);
-    filter->setHasChangedBypassed(true);
-    settingsMarkChanged();
-    return ok(filter->getBypass() == 1 ? "Filter Bypassed" : filterValuesText(*filter));
-}
-
-static ApiResult apiGain(GlobalData::Gain *gain, const char *key, const char *label, const ApiArgs &args)
-{
-    if (!args.has(key))
+    if (!hasAll(args, {key}))
         return badRequest(String("Argument ") + key + " fehlt");
-    gain->setGaindB(args.get(key).toFloat());
-    gain->setHasChanged(true);
+    gainDb = number(args, key);
+    write();
     settingsMarkChanged();
-    return ok(String(label) + ": " + String(gain->getGaindB()) + "dB");
+    return ok(String(label) + ": " + String(gainDb) + "dB");
 }
 
-static ApiResult apiLimiter(const ApiArgs &args)
+static String filterText(const Filter &filter)
 {
-    if (!(args.has("enabled") && args.has("threshold")))
-        return badRequest("Argument enabled oder threshold fehlt");
+    return "Frequenz: " + String(filter.freq) + " Gain: " + String(filter.gain) + " Q: " + String(filter.q);
+}
 
-    auto *limiter = globalData->getLimiterPtr();
-    limiter->setEnabled(args.get("enabled").toInt() == 1);
-    limiter->setThresholdDb(args.get("threshold").toFloat()); // wird auf -24 ... -3 dBFS begrenzt
-    limiter->setHasChanged(true);
+static ApiResult apiFilter(JsonObjectConst args, uint8_t number1) // freqN, gainN, qN
+{
+    const String n = String(number1);
+    if (!hasAll(args, {"freq" + n, "gain" + n, "q" + n}))
+        return badRequest("Argumente für Filter" + n + " fehlen");
+    Filter &filter = sound.filters[number1 - 1];
+    filter.freq = number(args, "freq" + n);
+    filter.gain = number(args, "gain" + n);
+    filter.q = number(args, "q" + n);
+    filter.bypass = false; // neue Werte heben den Bypass auf
+    writeFilter(number1 - 1);
     settingsMarkChanged();
+    return ok(filterText(filter));
+}
 
-    if (limiter->getEnabled())
-        return ok("Limiter an, Grenze: " + String(limiter->getThresholdDb(), 1) + " dBFS");
-    return ok("Limiter aus");
+static ApiResult apiFilterBypass(JsonObjectConst args, uint8_t number1) // bypassN (0/1)
+{
+    const String n = String(number1);
+    if (!hasAll(args, {"bypass" + n}))
+        return badRequest("Argument bypass" + n + " fehlt");
+    Filter &filter = sound.filters[number1 - 1];
+    filter.bypass = isOn(args, "bypass" + n);
+    writeFilter(number1 - 1);
+    settingsMarkChanged();
+    return ok(filter.bypass ? "Filter Bypassed" : filterText(filter));
+}
+
+static ApiResult apiLimiter(JsonObjectConst args) // enabled (0/1), threshold (dBFS)
+{
+    if (!hasAll(args, {"enabled", "threshold"}))
+        return badRequest("Argument enabled oder threshold fehlt");
+    sound.limiterEnabled = isOn(args, "enabled");
+    sound.setLimiterThreshold(number(args, "threshold"));
+    writeLimiter();
+    settingsMarkChanged();
+    return ok(sound.limiterEnabled ? "Limiter an, Grenze: " + String(sound.limiterThresholdDb, 1) + " dBFS" : String("Limiter aus"));
 }
 
 // compEnabled, expEnabled (0/1) und pro Band N = 1...4: expN, thrN (dBFS), ratioN (x:1)
-static ApiResult apiCompressor(const ApiArgs &args)
+static ApiResult apiCompressor(JsonObjectConst args)
 {
-    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    if (!hasAll(args, {"compEnabled", "expEnabled"}))
+        return badRequest("Argument compEnabled oder expEnabled fehlt");
+    for (uint8_t b = 1; b <= NUM_COMP_BANDS; b++)
     {
-        const String n = String(b + 1);
-        if (!(args.has("exp" + n) && args.has("thr" + n) && args.has("ratio" + n)))
+        const String n = String(b);
+        if (!hasAll(args, {"exp" + n, "thr" + n, "ratio" + n}))
             return badRequest("Werte für Band " + n + " fehlen");
     }
-    if (!(args.has("compEnabled") && args.has("expEnabled")))
-        return badRequest("Argument compEnabled oder expEnabled fehlt");
 
-    auto *comp = globalData->getCompressorPtr();
-    comp->setCompEnabled(args.get("compEnabled").toInt() == 1);
-    comp->setExpEnabled(args.get("expEnabled").toInt() == 1);
-    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    sound.compEnabled = isOn(args, "compEnabled");
+    sound.expEnabled = isOn(args, "expEnabled");
+    for (uint8_t b = 1; b <= NUM_COMP_BANDS; b++)
     {
-        const String n = String(b + 1);
-        comp->setBand(b, args.get("exp" + n).toFloat(), args.get("thr" + n).toFloat(),
-                      args.get("ratio" + n).toFloat()); // Werte werden begrenzt
+        const String n = String(b);
+        CompressorBand band;
+        band.expThreshold = number(args, "exp" + n);
+        band.threshold = number(args, "thr" + n);
+        band.ratio = number(args, "ratio" + n);
+        sound.setCompBand(b - 1, band);
     }
-    comp->setHasChanged(true);
+    writeCompressor();
     settingsMarkChanged();
-
-    return ok(String("Kompressor ") + (comp->getCompEnabled() ? "an" : "aus") +
-              ", Expander " + (comp->getExpEnabled() ? "an" : "aus"));
+    return ok(String("Kompressor ") + (sound.compEnabled ? "an" : "aus") + ", Expander " + (sound.expEnabled ? "an" : "aus"));
 }
 
+// eq, comp, exp, limiter und optional pre (0/1): vorübergehend umgehen. Wird NICHT gespeichert.
+static ApiResult apiDiagBypass(JsonObjectConst args)
+{
+    if (!hasAll(args, {"eq", "comp", "exp", "limiter"}))
+        return badRequest("Argumente eq, comp, exp, limiter fehlen");
+
+    const DiagBypass old = diagBypass;
+    diagBypass.pre = isOn(args, "pre");
+    diagBypass.eq = isOn(args, "eq");
+    diagBypass.comp = isOn(args, "comp");
+    diagBypass.exp = isOn(args, "exp");
+    diagBypass.limiter = isOn(args, "limiter");
+
+    // Nur schreiben, was sich geändert hat
+    if (diagBypass.pre != old.pre)
+        writePreGain();
+    if (diagBypass.comp != old.comp || diagBypass.exp != old.exp)
+        writeCompressor();
+    if (diagBypass.eq != old.eq)
+        for (uint8_t i = 0; i < NUM_FILTERS; i++)
+            writeFilter(i);
+    if (diagBypass.limiter != old.limiter)
+        writeLimiter();
+
+    String bypassed;
+    if (diagBypass.pre) bypassed += ", PreGain";
+    if (diagBypass.eq) bypassed += ", EQ";
+    if (diagBypass.comp) bypassed += ", Kompressor";
+    if (diagBypass.exp) bypassed += ", Expander";
+    if (diagBypass.limiter) bypassed += ", Limiter";
+    return ok(bypassed.isEmpty() ? String("Alles aktiv") : "Umgangen: " + bypassed.substring(2));
+}
+
+// -------------------------------------
+// Einstellungen und Testton
+// -------------------------------------
+
 // Gespeicherter Stand + Diagnose-Bypass + Bandfrequenzen der Diagnose als JSON
-static ApiResult apiGetSettings()
+static ApiResult apiSettings()
 {
     JsonDocument doc;
     settingsToJson(doc);
 
-    // Diagnose-Bypass mitschicken (gehört nicht zu den gespeicherten Einstellungen)
-    JsonObject diag = doc["diagBypass"].to<JsonObject>();
-    diag["pre"] = globalData->getGainPrePtr()->getDiagBypass();
-    diag["eq"] = globalData->getEqDiagBypass();
-    diag["comp"] = globalData->getCompressorPtr()->getDiagBypassComp();
-    diag["exp"] = globalData->getCompressorPtr()->getDiagBypassExp();
-    diag["limiter"] = globalData->getLimiterPtr()->getDiagBypass();
+    doc["diagBypass"]["pre"] = diagBypass.pre;
+    doc["diagBypass"]["eq"] = diagBypass.eq;
+    doc["diagBypass"]["comp"] = diagBypass.comp;
+    doc["diagBypass"]["exp"] = diagBypass.exp;
+    doc["diagBypass"]["limiter"] = diagBypass.limiter;
 
-    // Mittenfrequenzen der Diagnose-Bänder, direkt aus dem DSP gelesen (zeigt auch, ob das Lesen per SPI klappt)
+    // Direkt aus dem DSP gelesen (zeigt auch, ob das Lesen per SPI klappt)
     float freqs[4][NUM_RTA_BANDS];
-    globalData->getMeterPtr()->readRtaFrequencies(freqs);
-    const char *blockNames[4] = {"preL", "preR", "postL", "postR"};
-    JsonObject rtaFreqs = doc["rtaFreqs"].to<JsonObject>();
+    meterReadFrequencies(freqs);
+    const char *const names[4] = {"preL", "preR", "postL", "postR"};
     for (uint8_t block = 0; block < 4; block++)
-    {
-        JsonArray arr = rtaFreqs[blockNames[block]].to<JsonArray>();
-        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
-        {
-            arr.add(roundf(freqs[block][band]));
-        }
-    }
+        for (const float freq : freqs[block])
+            doc["rtaFreqs"][names[block]].add(roundf(freq));
 
-    ApiResult result;
-    serializeJson(doc, result.body);
-    result.isJson = true;
-    return result;
-}
-
-// "-30.1,-28.5,..." -> genau count Zahlen im erlaubten Bereich
-static bool parseNumbers(const String &text, float *values, size_t count, float min, float max)
-{
-    const char *p = text.c_str();
-    for (size_t i = 0; i < count; i++)
-    {
-        char *end = nullptr;
-        values[i] = strtof(p, &end);
-        if (end == p || !(values[i] >= min && values[i] <= max))
-            return false;
-        if (*end != (i + 1 < count ? ',' : '\0'))
-            return false;
-        p = end + 1;
-    }
-    return true;
-}
-
-// valid (0/1), offset (dB): Kalibrierung aus der Mikrofon-Messung speichern bzw. löschen (valid = 0).
-// dB SPL am Hörplatz = Ausgangspegel in dBFS + offset
-// Optional die Messtabelle: level, mic, micOffset und je Band bandLevels, bandMics, bandRaws (Zahlen mit Komma getrennt)
-static ApiResult apiCalibration(const ApiArgs &args)
-{
-    if (!args.has("valid"))
-        return badRequest("Argument valid fehlt");
-    GlobalData::Calibration cal;
-    cal.valid = args.get("valid").toInt() == 1;
-    if (cal.valid)
-    {
-        if (!args.has("offset"))
-            return badRequest("Argument offset fehlt");
-        cal.offsetDb = args.get("offset").toFloat();
-        if (isnan(cal.offsetDb) || cal.offsetDb < 20.0f || cal.offsetDb > 200.0f)
-            return badRequest("Versatz unplausibel (erwartet 20 … 200 dB)");
-        if (args.has("bandLevels"))
-        {
-            if (!parseNumbers(args.get("level"), &cal.levelDb, 1, -150, 20) ||
-                !parseNumbers(args.get("mic"), &cal.micDb, 1, -150, 20) ||
-                !parseNumbers(args.get("micOffset"), &cal.micOffsetDb, 1, 0, 200) ||
-                !parseNumbers(args.get("bandLevels"), cal.bandLevelsDb, NUM_RTA_BANDS, -150, 20) ||
-                !parseNumbers(args.get("bandMics"), cal.bandMicsDb, NUM_RTA_BANDS, -150, 20))
-                return badRequest("Messtabelle ungültig");
-            cal.hasTable = true;
-            cal.hasRaws = args.has("bandRaws") && parseNumbers(args.get("bandRaws"), cal.bandRaws, NUM_RTA_BANDS, -128, 128);
-        }
-    }
-    globalData->setCalibration(cal);
-    settingsMarkChanged();
-    if (!cal.valid)
-        return ok("Kalibrierung gelöscht");
-    return ok("Kalibrierung gespeichert: 0 dBFS = " + String(cal.offsetDb, 1) + " dB SPL");
-}
-
-// thresholds: Hörschwelle je Band der Diagnose in dB SPL (Zahlen mit Komma getrennt), nur für die Anzeige
-static ApiResult apiHearing(const ApiArgs &args)
-{
-    GlobalData::Hearing hearing;
-    hearing.valid = parseNumbers(args.get("thresholds"), hearing.thresholdsSpl, NUM_RTA_BANDS, -50, 200);
-    if (!hearing.valid)
-        return badRequest("thresholds ungültig");
-    globalData->setHearing(hearing);
-    settingsMarkChanged();
-    return ok("Hörschwellen gespeichert");
-}
-
-// eq, comp, exp, limiter und optional pre (0/1): Komponenten vorübergehend umgehen. Wird NICHT gespeichert.
-static ApiResult apiDiagBypass(const ApiArgs &args)
-{
-    if (!(args.has("eq") && args.has("comp") && args.has("exp") && args.has("limiter")))
-        return badRequest("Argumente eq, comp, exp, limiter fehlen");
-
-    const bool eq = args.get("eq").toInt() == 1;
-    const bool comp = args.get("comp").toInt() == 1;
-    const bool exp = args.get("exp").toInt() == 1;
-    const bool lim = args.get("limiter").toInt() == 1;
-    const bool pre = args.get("pre").toInt() == 1;
-
-    auto *preGain = globalData->getGainPrePtr();
-    if (pre != preGain->getDiagBypass())
-    {
-        preGain->setDiagBypass(pre);
-        preGain->setHasChanged(true);
-    }
-
-    if (eq != globalData->getEqDiagBypass())
-    {
-        globalData->setEqDiagBypass(eq);
-        for (uint8_t i = 0; i < NUM_FILTERS; i++)
-        {
-            globalData->getFilterPtr(i)->setHasChangedBypassed(true); // schreibt neutral bzw. die echten Werte
-        }
-    }
-
-    auto *compressor = globalData->getCompressorPtr();
-    if (comp != compressor->getDiagBypassComp() || exp != compressor->getDiagBypassExp())
-    {
-        compressor->setDiagBypassComp(comp);
-        compressor->setDiagBypassExp(exp);
-        compressor->setHasChanged(true);
-    }
-
-    auto *limiter = globalData->getLimiterPtr();
-    if (lim != limiter->getDiagBypass())
-    {
-        limiter->setDiagBypass(lim);
-        limiter->setHasChanged(true);
-    }
-
-    String bypassed;
-    if (pre) bypassed += "PreGain, ";
-    if (eq) bypassed += "EQ, ";
-    if (comp) bypassed += "Kompressor, ";
-    if (exp) bypassed += "Expander, ";
-    if (lim) bypassed += "Limiter, ";
-    if (bypassed.isEmpty())
-        return ok("Alles aktiv");
-    bypassed.remove(bypassed.length() - 2);
-    return ok("Umgangen: " + bypassed);
+    String json;
+    serializeJson(doc, json);
+    return {200, json, true};
 }
 
 // Testton aus dem DSP. Wird NICHT gespeichert und endet spätestens nach duration.
@@ -315,25 +198,24 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
 //   type = "silence": Musik stumm, kein Ton; duration (ms)
 //   type = "sine" | "noise" | "band": level (dBFS), channel = "L" | "R" | "LR", duration (ms),
 //          freq (Hz, nicht bei noise), hold = 1: Musik danach stumm lassen (nächster Ton folgt)
-static ApiResult apiTestSignal(const ApiArgs &args)
+static ApiResult apiTestSignal(JsonObjectConst args)
 {
-    const String type = args.get("type");
+    const String type = args["type"] | "";
     if (type == "off")
     {
         testSignalStop();
         return ok("Testton aus");
     }
-
     if (type == "reset")
     {
         const char *wrong = testSignalResetAndCheck();
         if (wrong != nullptr)
-            return {500, String("Fehler: ") + wrong + " hat im DSP nicht den erwarteten Wert. Passen Firmware und DSP-Programm zusammen?", false};
+            return {500, String("Fehler: ") + wrong + " hat im DSP nicht den erwarteten Wert. Passen Firmware und DSP-Programm zusammen?"};
         return ok("Testkanäle L und R stumm, Testtöne aus, Testfilter neutral (im DSP nachgelesen)");
     }
 
     TestSignal signal;
-    const long duration = args.get("duration").toInt();
+    const long duration = args["duration"].as<long>();
     if (duration < TEST_DURATION_MIN_MS || duration > TEST_DURATION_MAX_MS)
         return badRequest("duration muss zwischen " + String(TEST_DURATION_MIN_MS) + " und " + String(TEST_DURATION_MAX_MS) + " ms liegen");
     signal.durationMs = duration;
@@ -353,25 +235,25 @@ static ApiResult apiTestSignal(const ApiArgs &args)
     else
         return badRequest("type muss off, reset, silence, sine, noise oder band sein");
 
-    if (!(args.has("level") && args.has("channel")))
+    if (!hasAll(args, {"level", "channel"}))
         return badRequest("Argument level oder channel fehlt");
 
     // Zu laute Werte ablehnen statt begrenzen: ungültiger Text ergibt 0 und wäre sonst der lauteste Ton
-    signal.levelDb = args.get("level").toFloat();
+    signal.levelDb = number(args, "level");
     const float maxDb = testSignalMaxDb(signal.type);
     if (!(signal.levelDb >= TEST_LEVEL_MIN_DB && signal.levelDb <= maxDb))
         return badRequest("level muss zwischen " + String(TEST_LEVEL_MIN_DB, 0) + " und " + String(maxDb, 0) + " dBFS liegen");
 
-    const String channel = args.get("channel");
+    const String channel = args["channel"] | "";
     if (channel != "L" && channel != "R" && channel != "LR")
         return badRequest("channel muss L, R oder LR sein");
     signal.left = channel != "R";
     signal.right = channel != "L";
-    signal.hold = args.get("hold").toInt() == 1;
+    signal.hold = isOn(args, "hold");
 
     if (signal.type != TestSignalType::Noise)
     {
-        signal.freqHz = args.get("freq").toFloat();
+        signal.freqHz = number(args, "freq");
         if (!(signal.freqHz >= TEST_FREQ_MIN_HZ && signal.freqHz <= TEST_FREQ_MAX_HZ))
             return badRequest("freq muss zwischen " + String(TEST_FREQ_MIN_HZ, 0) + " und " + String(TEST_FREQ_MAX_HZ, 0) + " Hz liegen");
     }
@@ -384,20 +266,24 @@ static ApiResult apiTestSignal(const ApiArgs &args)
 // -------------------------------------
 // Verteiler
 // -------------------------------------
-ApiResult apiHandle(const String &path, const ApiArgs &args)
+ApiResult apiHandle(const String &path, JsonObjectConst args)
 {
+    if (path == "/settings")
+        return apiSettings();
     if (path == "/mute")
         return apiMute(args);
     if (path == "/preGain")
-        return apiGain(globalData->getGainPrePtr(), "preGain", "Pre Gain", args);
+        return apiGain(args, "preGain", "Pre Gain", sound.preGainDb, writePreGain);
     if (path == "/postGain")
-        return apiGain(globalData->getGainPostPtr(), "postGain", "Post Gain", args);
+        return apiGain(args, "postGain", "Post Gain", sound.postGainDb, writePostGain);
     if (path == "/limiter")
         return apiLimiter(args);
     if (path == "/compressor")
         return apiCompressor(args);
-    if (path == "/settings")
-        return apiGetSettings();
+    if (path == "/diagBypass")
+        return apiDiagBypass(args);
+    if (path == "/testSignal")
+        return apiTestSignal(args);
     if (path == "/applyAll")
     {
         settingsApplyAllToDsp();
@@ -408,21 +294,21 @@ ApiResult apiHandle(const String &path, const ApiArgs &args)
         settingsReset();
         return ok("Alles zurückgesetzt");
     }
+    // Der ESP32 bewahrt diese Daten nur auf, die Bedeutung kennt allein die Weboberfläche (web/js/logic/calibration.js)
     if (path == "/calibration")
-        return apiCalibration(args);
+    {
+        settingsStoreWebData("calibration", args);
+        return ok("Kalibrierung gespeichert");
+    }
     if (path == "/hearing")
-        return apiHearing(args);
-    if (path == "/diagBypass")
-        return apiDiagBypass(args);
-    if (path == "/testSignal")
-        return apiTestSignal(args);
+    {
+        settingsStoreWebData("hearing", args["thresholds"]);
+        return ok("Hörschwellen gespeichert");
+    }
 
-    int index = filterIndexFromPath(path, "/bypassFilter");
-    if (index >= 0)
-        return apiFilterBypass(index, args);
-    index = filterIndexFromPath(path, "/filter");
-    if (index >= 0)
-        return apiFilter(index, args);
-
-    return {404, "Unbekannter Befehl: " + path, false};
+    if (const uint8_t n = filterNumber(path, "/bypassFilter"))
+        return apiFilterBypass(args, n);
+    if (const uint8_t n = filterNumber(path, "/filter"))
+        return apiFilter(args, n);
+    return {404, "Unbekannter Befehl: " + path};
 }

@@ -40,7 +40,7 @@ export function createAssembler(onMessage) {
     };
 }
 
-// Messwerte, Binärformat aus Meter::getBinary() in der Firmware (little-endian):
+// Messwerte, Binärformat aus meterRead() in firmware/src/Meter.cpp (little-endian):
 // [0] Version = 2, GainPre, GainPost (int16, 0,1 dB), danach Rohwerte des DSP (int32, 8.24 Festkomma):
 // Ausgangspegel L und R (Leistung), je Band preL, preR, postL, postR (Anzahl ergibt sich aus der Länge).
 // Liefert { Gains: { pre, post }, raw: { Left, Right, Rta: { preL, preR, postL, postR } } } oder null (andere Firmware-Version).

@@ -102,9 +102,9 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 | Nutzen der Hörhilfe (Diagnose, „dB am Hörplatz“) | hörbarer Anteil ohne / mit Hörhilfe und wie viel leiser man stellen kann | Rechnet die Pegel mit der Messtabelle vom Einmessen in echte Lautstärke um und vergleicht sie mit der Hörschwelle (Näherung nach ANSI S3.5). „Ohne“ heißt: gleiche Verstärkerstellung, aber ohne PreGain, Kompressor, [EQ](#abk-eq) und PostGain. |
 | Testsignale im Browser (Diagnose) | bis zu 12 Töne und Rauschen gleichzeitig, −80 … −10 [dBFS](#abk-dbfs), 20 [Hz](#abk-hz) … 20 [kHz](#abk-hz) | Spielt das Gerät ab, das am Eingang des [ADAU1452](#abk-adau1452) hängt (Seite dort mit `#testsignale` öffnen). Sie laufen durch die ganze Kette, so sieht man in der Diagnose, was PreGain, Kompressor, Expander und [EQ](#abk-eq) machen. |
 | Ausgangspegel | [L](#abk-lr)/[R](#abk-lr) am Ausgang, Live-Messwerte standardmäßig aus | Misst am Ende der Kette. Die laufende Abfrage verursachte ein Störgeräusch, deshalb per Schalter abschaltbar (aus = der [DSP](#abk-dsp) wird gar nicht abgefragt). |
-| PreGain aus dem Hörtest (Mindest-Boost) | Rauschen wird lauter, bis man es gerade hört; Anhebung 0 … +20 [dB](#abk-db), dabei PostGain −10 [dB](#abk-db) | Leise Stellen der Musik (−60 [dBFS](#abk-dbfs)) sollen gerade hörbar ankommen. Vorher wird alles zurückgesetzt, damit alte Einstellungen das Ergebnis nicht verfälschen. |
+| PreGain aus dem Hörtest (Mindest-Boost) | Rauschen per Regler gerade noch hörbar einstellen; Anhebung 0 … +20 [dB](#abk-db), dabei PostGain −10 [dB](#abk-db) | Leise Stellen der Musik (−60 [dBFS](#abk-dbfs)) sollen gerade hörbar ankommen. Vorher wird alles zurückgesetzt, damit alte Einstellungen das Ergebnis nicht verfälschen. |
 | Einmessen | Versatz [dBFS](#abk-dbfs) → [dB SPL](#abk-dbspl), insgesamt und je Band; Mikrofon-Korrektur 112,4 [dB](#abk-db) | Das Handy-Mikrofon misst am Hörplatz, wie laut der [DSP](#abk-dsp) dort ankommt. Nur so ist die Hörschwelle mit normalem Hören und normaler Sprache vergleichbar. Ca. ±5 [dB](#abk-db) genau. |
-| Hörtest | 7 schmale Rauschbänder 250 [Hz](#abk-hz) … 8 [kHz](#abk-hz), gehört: 10 [dB](#abk-db) leiser, nicht gehört: 5 [dB](#abk-db) lauter | Feste Stufen sind genauer als ein gleitend lauter werdender Ton. Rauschbänder schwanken im Raum weniger als Sinustöne. Alternativ stellt man jeden Ton per Regler selbst gerade noch hörbar ein (schneller, etwas ungenauer). Jeder Schritt und jede Frequenz lässt sich einzeln wiederholen. |
+| Hörtest | 7 schmale Rauschbänder 250 [Hz](#abk-hz) … 8 [kHz](#abk-hz), jeder Ton wird per Regler gerade noch hörbar eingestellt | Einfach und schnell, kein Drücken im richtigen Moment. Rauschbänder schwanken im Raum weniger als Sinustöne. Der Ton pulsiert, weil man einen leisen Dauerton bald nicht mehr wahrnimmt. Jeder Schritt und jede Frequenz lässt sich einzeln wiederholen. |
 | [EQ](#abk-eq) aus dem Hörtest | Hörschwelle + 5 [dB](#abk-db) − Sprachpegel (mit PreGain), dazu 15 / 30 / 45 % des Hörverlusts, den der PreGain nicht ausgleicht, ab 10 [dB](#abk-db), höchstens 15 [dB](#abk-db) | Sprache wird hörbar, schlecht gehörte Bereiche zusätzlich deutlicher. Jedes Band für sich; die Überlappung der Filter ist herausgerechnet. Wer normal hört, bekommt keine Anhebung. |
 | Kompressor aus dem Hörtest | 4 Töne auf „laut, aber noch angenehm“ einstellen; Ratio so, dass laute Stellen (20 [dB](#abk-db) über Sprache) genau dort enden, höchstens 4:1, Schwelle 5 [dB](#abk-db) über normaler Sprache. Übersprungen: ab 20 / 40 / 60 [dB](#abk-db) Hörverlust 1,5:1 / 2:1 / 2,5:1 | Laute Töne wirken trotz Hörverlust fast so laut wie sonst und müssen gebremst werden, wo der [EQ](#abk-eq) anhebt. |
 | Expander aus dem Hörtest | Grundrauschen bei pausierter Musik messen, Schwelle 8 [dB](#abk-db) darüber; nur wenn das Rauschen nach der Anhebung hörbar wäre. Nie höher als 25 [dB](#abk-db) unter normaler Sprache und 10 [dB](#abk-db) unter den leisen Stellen | Sonst würde die Anhebung auch leises Rauschen hörbar machen. |
@@ -115,7 +115,7 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 
 - **Nur Bluetooth, kein [WLAN](#abk-wlan):** Der [ESP32](#abk-esp32) wird ausschließlich per Bluetooth gesteuert ([BLE](#abk-ble), Gerät „DSP-Hoergeraet“, Kopplung mit [PIN](#abk-pin)). Grund: Bluetooth und Mikrofon brauchen im Browser [HTTPS](#abk-https), das der [ESP32](#abk-esp32) nicht liefern kann. Deshalb liegt die Weboberfläche auf GitHub Pages.
 - **Einstellungen auf dem [ESP32](#abk-esp32):** Sie liegen im [NVS](#abk-nvs) und bleiben auch beim Flashen neuer Firmware erhalten. Nach dem Einschalten werden sie automatisch an den [DSP](#abk-dsp) gesendet, außerdem per Knopf „Alle an DSP senden“. „Alles zurücksetzen“ stellt den Klang auf neutral (Gains 0 dB, Filter, Kompressor und Expander aus); der Limiter bleibt zum Schutz an. Die Weboberfläche lädt alle Werte vom [ESP32](#abk-esp32), damit es nur eine gültige Quelle gibt.
-- **[DSP](#abk-dsp)-Adressen:** Jeder SigmaStudio-Export kann alle Adressen verschieben, auch die Safeload-Register. Deshalb nach jedem Export `firmware/include/DSPSignals.h` mit `dsp/ParamAddress.dat` abgleichen.
+- **[DSP](#abk-dsp)-Adressen:** Jeder SigmaStudio-Export kann alle Adressen verschieben, auch die Safeload-Register. Deshalb nach jedem Export `firmware/include/DspAddresses.h` mit `dsp/ParamAddress.dat` abgleichen.
 - **Diagnose-Bypass:** In der Diagnose lassen sich [EQ](#abk-eq), Kompressor, Expander und Limiter einzeln oder alle zusammen umgehen, außerdem lässt sich die Anzeige anhalten. Der Bypass wird nicht gespeichert, damit ein vergessener Bypass nach einem Neustart weg ist.
 - **Befehle:** alle in `firmware/src/Api.cpp` (z. B. `/limiter`, `/compressor`, `/settings`, `/applyAll`, `/reset`, `/diagBypass`, `/calibration`, `/hearing`, `/testSignal`). Die Weboberfläche ruft sie in `web/js/services/dsp-api.js` auf.
 - **Weboberfläche in Schichten:** Darstellung, Abfragen vom [ESP32](#abk-esp32) und Berechnungen sind getrennt (siehe Projektstruktur). Wer nur das Aussehen ändert, fasst `index.html`, `main.css` und die passende Datei in `web/js/ui/` an. Keine Build-Werkzeuge, die Dateien laufen direkt im Browser.
@@ -130,12 +130,11 @@ Die Herleitungen stehen direkt im Quellcode, jeweils mit Formel, Begründung und
 | 1 | [levels.js](web/js/logic/levels.js) | Was sind dB, dBFS und dB SPL? Überblick über alle Rechnungen |
 | 2 | [dsp-levels.js](web/js/logic/dsp-levels.js) | Rohwert aus dem DSP → dBFS |
 | 3 | [calibration.js](web/js/logic/calibration.js) | dBFS → dB SPL am Hörplatz |
-| 4 | [hearing-test.js](web/js/logic/hearing-test.js) | Wie die Hörschwelle gesucht wird |
-| 5 | [fitting.js](web/js/logic/fitting.js) | Hörschwelle → PreGain, EQ, Kompressor, Expander |
-| 6 | [eq-design.js](web/js/logic/eq-design.js) | EQ-Wunsch → Filter, die sich überlappen |
-| 7 | [compressor.js](web/js/logic/compressor.js) | Kennlinie von Kompressor und Expander |
-| 8 | [benefit.js](web/js/logic/benefit.js) | Wie viel mit und ohne Hörhilfe hörbar ist |
-| Firmware | [DSPSignals.cpp](firmware/src/DSPSignals.cpp), [IO.cpp](firmware/src/IO.cpp) | Filter-Koeffizienten, Festkomma, Limiter, Kompressor-Tabelle |
+| 4 | [fitting.js](web/js/logic/fitting.js) | Hörschwelle → PreGain, EQ, Kompressor, Expander |
+| 5 | [eq-design.js](web/js/logic/eq-design.js) | EQ-Wunsch → Filter, die sich überlappen |
+| 6 | [compressor.js](web/js/logic/compressor.js) | Kennlinie von Kompressor und Expander |
+| 7 | [benefit.js](web/js/logic/benefit.js) | Wie viel mit und ohne Hörhilfe hörbar ist |
+| Firmware | [Sound.cpp](firmware/src/Sound.cpp), [Dsp.cpp](firmware/src/Dsp.cpp) | Filter-Koeffizienten, Limiter, Kompressor-Tabelle, Festkomma |
 
 Zum Anpassen genügt meist [config.js](web/js/config.js): Dort stehen alle Zahlen mit ihrer Herkunft und über `FITTING` eine Liste
 „Was ändere ich, wenn …“.
@@ -150,11 +149,12 @@ webbase-DSP-system/
 │  ├─ src/main.cpp        Ablauf: setup() + loop()
 │  ├─ src/Api.cpp         alle Befehle der Weboberfläche
 │  ├─ src/BleHandler.cpp  Bluetooth: Befehle empfangen, Antworten + Messwerte senden
-│  ├─ src/DSPSignals.cpp  SPI zum DSP, Filterkoeffizienten
+│  ├─ src/Sound.cpp       Klang-Einstellungen: in DSP-Werte umrechnen und schreiben
+│  ├─ src/Dsp.cpp         SPI zum DSP: Werte schreiben und lesen
+│  ├─ src/Meter.cpp       Pegel aus dem DSP lesen
 │  ├─ src/TestSignal.cpp  Testtöne im DSP ein- und ausblenden
-│  ├─ src/IO.cpp          Einstellungen und Messwerte im Speicher
 │  ├─ src/Settings.cpp    Einstellungen im NVS speichern, beim Start an den DSP senden
-│  └─ include/DSPSignals.h  DSP-Adressen (nach jedem SigmaStudio-Export abgleichen!)
+│  └─ include/DspAddresses.h  DSP-Adressen (nach jedem SigmaStudio-Export abgleichen!)
 ├─ sim/           Jupyter-Notebook zur Simulation der Biquad-Filter
 ├─ web/           Weboberfläche (PWA), veröffentlicht auf GitHub Pages
 │  ├─ index.html, main.css   Aufbau und Aussehen

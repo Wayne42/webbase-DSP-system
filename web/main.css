@@ -202,14 +202,10 @@ h2 {
     margin-bottom: 16px;
 }
 
-.row-3 {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    align-items: start;
-}
-
 .filter-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    align-items: start;
     gap: 16px;
     margin-bottom: 16px;
 }
@@ -304,10 +300,6 @@ h2 {
 .filter-section > .card-head .link-btn {
     color: var(--muted);
     font-size: 13px;
-}
-
-.filter-grid {
-    align-items: start;
 }
 
 .filter-card h2 small {
@@ -425,17 +417,6 @@ input[type="range"] {
     align-items: center;
 }
 
-.label-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.value-badge {
-    font-weight: 700;
-    font-size: 14px;
-}
-
 /* Buttons */
 .btn {
     margin-top: 14px;
@@ -546,16 +527,6 @@ button:disabled:hover {
 .muted {
     color: var(--muted);
     margin: 0;
-}
-
-kbd {
-    font-family: inherit;
-    font-size: 12px;
-    padding: 1px 5px;
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: 4px;
-    background: var(--bg);
 }
 
 
@@ -827,10 +798,6 @@ input:checked + .slider:before {
     font-weight: 700;
 }
 
-.fit-test-hint {
-    margin-top: 16px;
-}
-
 .fit-slider-title {
     font-size: 22px;
     font-weight: 700;
@@ -861,21 +828,6 @@ input:checked + .slider:before {
 .fit-bar-text {
     min-height: 1.5em;
     text-align: center;
-}
-
-/* Der große Knopf im Hörtest: kein Doppeltipp-Zoom, keine verzögerte Reaktion */
-.fit-step .fit-heard-btn {
-    min-height: min(50vh, 340px);
-    border-radius: 24px;
-    font-size: 32px;
-    touch-action: manipulation;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.fit-heard-btn.is-pressed {
-    background: var(--accent-hover);
-    transform: scale(0.98);
 }
 
 .fit-note {
@@ -1177,12 +1129,6 @@ input:checked + .slider:before {
     font-size: 12px;
     color: var(--muted);
     margin-bottom: 4px;
-}
-
-.comp-legend span {
-    display: flex;
-    align-items: center;
-    gap: 6px;
 }
 
 .comp-swatch {
@@ -1560,7 +1506,8 @@ input:checked + .slider:before {
     color: var(--muted);
 }
 
-.rta-legend span {
+.rta-legend span,
+.comp-legend span {
     display: flex;
     align-items: center;
     gap: 6px;

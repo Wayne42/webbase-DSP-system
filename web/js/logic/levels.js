@@ -19,9 +19,9 @@
 //
 // DER WEG EINES WERTS (Datei = dort steht die Herleitung)
 //   Rohwert im DSP --dsp-levels.js--> dBFS --calibration.js--> dB SPL --benefit.js--> "so viel hörst du"
-//   Hörtest: hearing-test.js (Schwelle in dBFS) --fitting.js--> PreGain, EQ, Kompressor, Expander
-//   EQ-Wünsche --eq-design.js--> Filter --firmware/src/DSPSignals.cpp--> Koeffizienten im DSP
-//   Kompressor --compressor.js (Anzeige) und firmware/src/IO.cpp, Compressor::gainDb (DSP)
+//   Hörtest: Regler (Schwelle in dBFS) --fitting.js--> PreGain, EQ, Kompressor, Expander
+//   EQ-Wünsche --eq-design.js--> Filter --firmware/src/Sound.cpp--> Koeffizienten im DSP
+//   Kompressor --compressor.js (Anzeige) und firmware/src/Sound.cpp, compressorGainDb (DSP)
 //   Alle Zahlen zum Einstellen stehen in js/config.js, mit Angabe, woher sie kommen.
 // -------------------------------------
 

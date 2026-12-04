@@ -12,11 +12,12 @@
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 #include "Api.h"
-#include "IO.h"
+#include "Meter.h"
 #include "TestSignal.h"
 
 static const size_t MAX_COMMAND_LENGTH = 512;
 static const uint8_t COMMAND_QUEUE_LENGTH = 4;
+static const uint32_t METER_INTERVAL_MS = 250;
 
 struct BleCommand
 {
@@ -150,21 +151,14 @@ static void sendResponse(int id, const ApiResult &result)
 // Ohne Abo wird der DSP gar nicht abgefragt.
 static void bleMeterLoop()
 {
-    auto *meter = globalData->getMeterPtr();
-    if (millis() - meter->getLastSend() < meter->getsendIntervall())
-    {
+    static uint32_t lastMs = 0;
+    if (millis() - lastMs < METER_INTERVAL_MS || meterCharacteristic->getSubscribedCount() == 0)
         return;
-    }
-    meter->setLastSend(millis());
+    lastMs = millis();
 
-    if (meterCharacteristic == nullptr || meterCharacteristic->getSubscribedCount() == 0)
-    {
-        return;
-    }
-    meter->refresh(); // einmal aus dem DSP lesen
-    uint8_t binary[GlobalData::Meter::BINARY_SIZE];
-    const size_t length = meter->getBinary(binary, sizeof(binary));
-    notifyChunked(meterCharacteristic, binary, length);
+    uint8_t packet[METER_BYTES];
+    meterRead(packet);
+    notifyChunked(meterCharacteristic, packet, sizeof(packet));
 }
 
 // -------------------------------------
@@ -214,7 +208,7 @@ void bleLoop()
     }
 
     static BleCommand command;
-    while (commandQueue != nullptr && xQueueReceive(commandQueue, &command, 0) == pdTRUE)
+    while (xQueueReceive(commandQueue, &command, 0) == pdTRUE)
     {
         JsonDocument request;
         const DeserializationError error = deserializeJson(request, command.data, command.length);
@@ -225,10 +219,8 @@ void bleLoop()
         }
         const int id = request["id"] | -1;
         const String path = request["path"] | "";
-        ApiArgs args(request["args"].as<JsonObjectConst>());
-
-        const ApiResult result = apiHandle(path, args);
-        Serial.printf("[BLE] %s -> %d\n", path.c_str(), result.status);
+        const ApiResult result = apiHandle(path, request["args"].as<JsonObjectConst>());
+        Serial.println("[BLE] " + path + " -> " + String(result.status) + " " + (result.isJson ? String("JSON") : result.body));
         sendResponse(id, result);
     }
 

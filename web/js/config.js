@@ -9,7 +9,7 @@
 // Was dB, dBFS und dB SPL bedeuten: js/logic/levels.js
 // -------------------------------------
 
-// Firmware: NUM_FILTERS in include/IO.h
+// Firmware: NUM_FILTERS in include/DspAddresses.h
 export const FILTER_COUNT = 8;
 
 // Eingabegrenzen
@@ -25,10 +25,10 @@ export const FILTER_SLIDERS = {
 export const FILTER_DEFAULTS = [250, 500, 1000, 2000, 4000, 6000, 8000, 16000].map(freq => ({ freq, gain: 0, q: 1.4 }));
 export const FILTER_TYPE = 'bell';
 
-// Firmware: GlobalData::Limiter (MIN_THRESHOLD_DB / MAIN_THRESHOLD_DB)
+// Firmware: LIMITER_MIN_DB und LIMITER_BLOCK_DB in src/Sound.cpp
 export const LIMITER_LIMITS = { min: -24, max: -3 };
 
-// Kompressor + Expander. Firmware: GlobalData::Compressor (gleiche Formel wie logic/compressor.js)
+// Kompressor + Expander. Firmware: src/Sound.cpp (gleiche Formel wie logic/compressor.js, gleiche Grenzen in setCompBand)
 export const COMP_BANDS = [
     { name: 'Band 1', range: 'unter 700 Hz' },
     { name: 'Band 2', range: '700 Hz – 1,5 kHz' },
@@ -39,7 +39,7 @@ export const COMP_LIMITS = { thrMin: -90, thrMax: 0, expMin: -100, ratioMin: 1, 
 export const COMP_EXP_RATIO = 2;       // Expansion 1:2 (fest)
 export const COMP_EXP_MAX_ATT_DB = 40; // maximale Absenkung durch den Expander [Faustwert]: praktisch unhörbar. Firmware: EXP_MAX_ATT_DB
 
-// Diagnose (Mehrband-Pegel). Firmware: NUM_RTA_BANDS in include/IO.h
+// Diagnose (Mehrband-Pegel). Firmware: NUM_RTA_BANDS in include/DspAddresses.h
 export const RTA_BAND_COUNT = 7;
 // Nur Ersatz, bis die Frequenzen aus dem DSP gelesen sind (Stand Export 03.12.2026)
 export const RTA_DEFAULT_FREQUENCIES = [250, 500, 1000, 2000, 4000, 6000, 8000];
@@ -56,7 +56,7 @@ export const RTA_RANGE = {
     shrinkAfter: 12    // ... und das so viele Messungen lang passt (3 s)
 };
 
-// Abtastrate des DSP. Firmware: DSP_SAMPLINGFREQ in include/IO.h
+// Abtastrate des DSP. Firmware: DSP_SAMPLINGFREQ in include/DspAddresses.h
 export const SAMPLE_RATE = 48000;
 
 // Bänder von Einmessen, Hörtest und EQ: Band n gehört zu Filter n+1 (Filter 8 bleibt neutral)
@@ -79,42 +79,27 @@ export const TEST_BANDS = [
     { freq: 8000, q: 2.4, speechSpl: 39, normalSpl: 12 }
 ];
 
-// Hörtest: kurze Rauschbänder in festen Stufen. Firmware: include/TestSignal.h (TEST_*)
-export const HEARING_TEST = {
-    order: [2, 3, 4, 5, 6, 1, 0, 2], // Reihenfolge der Bänder; 1 kHz am Ende noch einmal zur Kontrolle
-    levelMinDb: -95,       // leisester Ton (dBFS) [Faustwert]: bei Versatz 95 sind das 0 dB SPL, leiser hört kaum jemand
-    levelMaxDb: -15,       // lautester Ton (dBFS) [Technik], Grenze der Firmware (TEST_BAND_MAX_DB): Spitzen liegen 12 dB höher
-    maxSpl: 85,            // nie lauter als so (dB SPL am Hörplatz), zum Schutz des Gehörs: 85 dB gelten erst über Stunden als schädlich
-    startSpl: 50,          // erster Ton je Band, deutlich hörbar [Faustwert]
-    stepDownDb: 10,        // gehört -> leiser        üblich in der Audiometrie, siehe logic/hearing-test.js
-    stepUpDb: 5,           // nicht gehört -> lauter
-    toneMs: 1200,
-    answerMs: 900,         // so lange nach dem Ton zählt ein Klick noch
-    earlyMs: 150,          // ein Klick so kurz nach dem Start kann keine Reaktion auf den Ton sein
-    pauseMinMs: 800,       // zufällige Pause, damit man nicht "mitzählt"
-    pauseMaxMs: 2300,
-    maxRepeatDiffDb: 10,   // weicht die Kontrolle stärker ab, ist der Test unsicher
-    maxFalseClicks: 5
-};
-
-// Hörtest, selbst einstellen: der Ton pulsiert, die Person stellt ihn gerade noch hörbar ein
+// Rauschen, Hörtest und "Laut": Der Ton pulsiert, die Person stellt seine Lautstärke per Regler ein (services/slider-test.js)
 export const SLIDER_TEST = {
     toneMs: 900,
     pauseMs: 500,
-    buttonStepDb: 2        // Knöpfe "leiser" / "lauter"
+    buttonStepDb: 2,       // Knöpfe "leiser" / "lauter"
+    riseStepDb: 3,         // lauter nur in solchen Schritten, damit ein Ruck am Regler niemanden erschreckt ...
+    riseStepMs: 150        // ... also höchstens etwa 20 dB pro Sekunde [Faustwert]
 };
 
-// Leiseste Lautstärke: Rauschen wird lauter, bis man es gerade hört -> PreGain
+// Hörtest: ein schmales Rauschband je Frequenz (logic/fitting.js: hearingRange). Firmware: include/TestSignal.h (TEST_*)
+export const HEARING_TEST = {
+    order: [2, 3, 4, 5, 6, 1, 0], // Reihenfolge der Bänder: mit 1 kHz beginnen, das ist am leichtesten zu hören
+    levelMinDb: -95,       // leisester Ton (dBFS) [Faustwert]: bei Versatz 95 sind das 0 dB SPL, leiser hört kaum jemand
+    levelMaxDb: -15,       // lautester Ton (dBFS) [Technik], Grenze der Firmware (TEST_BAND_MAX_DB): Spitzen liegen 12 dB höher
+    maxSpl: 85             // nie lauter als so (dB SPL am Hörplatz), zum Schutz des Gehörs: 85 dB gelten erst über Stunden als schädlich
+};
+
+// Leiseste Lautstärke: Rauschen gerade noch hörbar einstellen -> PreGain. Pegel in dBFS
 export const NOISE_TEST = {
-    startDb: -94,          // dBFS
-    maxDb: -20,            // Firmware: TEST_NOISE_MAX_DB
-    stepDb: 2,
-    stepMs: 700,           // knapp 3 dB pro Sekunde (2 dB / 0,7 s) [Faustwert]: langsam genug für die Reaktionszeit
-    pauseMinMs: 800,       // zufällige Stille vorher
-    pauseMaxMs: 2500,
-    runs: 2,
-    maxDiffDb: 6,          // weichen die Durchgänge stärker ab, folgt ein dritter
-    restartBelowDb: 14     // spätere Durchgänge beginnen so weit unter dem ersten Ergebnis
+    minDb: -94,
+    maxDb: -20             // Firmware: TEST_NOISE_MAX_DB
 };
 
 // Grundrauschen am Eingang messen (Musik pausiert) -> Expander

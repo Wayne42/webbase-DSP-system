@@ -4,7 +4,7 @@
 // -------------------------------------
 
 import { BENEFIT, RTA_DEFAULT_FREQUENCIES, RTA_MAX_VALID_DB } from '../config.js';
-import { $, setStatus } from './dom.js';
+import { $, setPressed, setStatus } from './dom.js';
 import { computeBenefit } from '../logic/benefit.js';
 import { bandOffsets } from '../logic/calibration.js';
 import { formatFreq, formatRaw } from '../logic/numbers.js';
@@ -101,10 +101,6 @@ export function initDiagnosis({ store, actions }) {
     // --- Einheit und Messtabelle ---
     const unitButtons = [...card.querySelectorAll('[data-unit]')];
     const channelButtons = [...card.querySelectorAll('[data-channel]')];
-    const setPressed = (buttons, isActive) => buttons.forEach(button => {
-        button.classList.toggle('active', isActive(button));
-        button.setAttribute('aria-pressed', String(isActive(button)));
-    });
 
     // Nach jeder Änderung von Einheit, Kanal, Messtabelle oder Hörschwelle: nicht mit den alten Werten glätten
     function applyView() {

@@ -8,7 +8,7 @@
 
 import { SAMPLE_RATE } from '../config.js';
 
-// Wirkung eines Bell-Filters bei der Frequenz f in dB (gleiche Formel wie calculateFilterCoefficients() der Firmware)
+// Wirkung eines Bell-Filters bei der Frequenz f in dB (gleiche Formel wie bellCoefficients() in firmware/src/Sound.cpp)
 //   Quelle: Audio EQ Cookbook (R. Bristow-Johnson), Filter "peakingEQ"
 //   w0 = 2π * freq / Abtastrate           Mittenfrequenz als Winkel
 //   A  = 10^(gain / 40)                   Wurzel aus der Verstärkung. In der Mitte bleibt vom Bruch unten nur
@@ -18,7 +18,7 @@ import { SAMPLE_RATE } from '../config.js';
 //   Gesucht ist die Verstärkung bei f, also |H|² für z = e^(jw). Sie ist Zähler-Leistung durch Nenner-Leistung,
 //   in dB 10 * log10(...). Beispiel für die Überlappung:
 //   +6 dB bei 1 kHz mit q 1,4 wirkt bei 2 kHz noch mit +1,1 dB.
-export function bellDb({ freq, gain, q }, f) {
+function bellDb({ freq, gain, q }, f) {
     const w0 = 2 * Math.PI * freq / SAMPLE_RATE;
     const A = Math.pow(10, gain / 40);
     const alpha = Math.sin(w0) / (2 * q);
@@ -31,7 +31,7 @@ export function bellDb({ freq, gain, q }, f) {
 }
 
 // Alle Filter liegen hintereinander: Die Verstärkungen multiplizieren sich, in dB addieren sie sich.
-export const totalDb = (filters, f) => filters.reduce((sum, filter) => sum + bellDb(filter, f), 0);
+const totalDb = (filters, f) => filters.reduce((sum, filter) => sum + bellDb(filter, f), 0);
 
 // Schrittweise Annäherung: mit den Wunschwerten anfangen, an jeder Bandmitte nachrechnen, was wirklich herauskommt,
 // und jeden Filter um einen Teil des Fehlers (Wunsch - Ergebnis) nachstellen, bis alle auf 0,01 dB stimmen.

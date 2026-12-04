@@ -8,8 +8,7 @@ import { checkMeasurement, measurementLevel } from '../logic/calibration.js';
 import { dbToPower, meanPowerDb } from '../logic/levels.js';
 import { formatFreq } from '../logic/numbers.js';
 import { averageBands, combineChannels, combineRaw } from '../logic/rta.js';
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+import { sleep } from './wait.js';
 
 // onProgress(Anteil 0...1, Text); isCancelled(): true bricht ab.
 // onTable(Tabelle): nach jedem Messwert, siehe logic/calibration.js; watchMeter: Messwerte abonnieren -> Stopp-Funktion

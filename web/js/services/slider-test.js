@@ -1,91 +1,78 @@
 // -------------------------------------
-// Ablauf "selbst einstellen": Der Ton eines Bands pulsiert, die Person stellt seine Lautstärke ein
-// (Hörtest: gerade noch hörbar; Obergrenze: laut, aber noch angenehm). Kein DOM.
+// Ablauf "selbst einstellen": Ein Ton aus dem DSP pulsiert, die Person stellt seine Lautstärke per Regler ein.
+// Benutzt für das Rauschen und den Hörtest ("gerade noch hörbar") und für "laut, aber noch angenehm". Kein DOM.
+// Der Ton pulsiert, weil man einen leisen Dauerton nach kurzer Zeit nicht mehr wahrnimmt.
 // -------------------------------------
 
-import { SLIDER_TEST, TEST_BANDS } from '../config.js';
+import { SLIDER_TEST } from '../config.js';
+import { createWaiter, sleep } from './wait.js';
 
-// bands: Indizes in TEST_BANDS in der gewünschten Reihenfolge; getRange(band): { min, max, start } in dBFS
-// onBand({ band, number, level, min, max, touched, confirmed }): Anzeige auf dieses Band umstellen;
-//   confirmed = Menge der Bänder, die schon eingestellt sind
-export function createSliderTest({ api, bands, getRange, onBand }) {
-    const values = new Map(bands.map(band => {
-        const { min, max, start } = getRange(band);
-        return [band, { min, max, level: start, touched: false, notHeard: false }];
-    }));
+// tones: [{ signal: { type, freq }, min, max, start }] in der gewünschten Reihenfolge, Pegel in dBFS
+// onTone({ index, level, min, max, touched, confirmed }): Anzeige auf diesen Ton umstellen; confirmed = Menge der fertigen Töne
+export function createSliderTest({ api, tones, onTone }) {
+    const values = tones.map(({ min, max, start }) => ({ min, max, level: start, touched: false, notHeard: false }));
     const confirmed = new Set();
-    let current = bands[0];
+    const { wait, wake } = createWaiter();
+    let current = 0;
     let running = true;
     let cancelled = false;
-    let changed = false;  // Pegel oder Band geändert, seit der letzte Ton gesendet wurde
-    let wake = null;
-
-    const wait = ms => new Promise(resolve => {
-        const finish = () => { clearTimeout(timer); wake = null; resolve(); };
-        const timer = setTimeout(finish, ms);
-        wake = finish;
-    });
+    let changed = false; // Pegel oder Ton geändert, seit der letzte Puls gesendet wurde
+    let played = 0;      // Pegel des letzten Pulses
 
     function update() {
         changed = true;
-        if (wake) wake();
+        wake();
     }
     function finish() {
         running = false;
-        if (wake) wake();
+        wake();
     }
-
-    function show(band) {
-        current = band;
-        onBand({ band, number: bands.indexOf(band) + 1, ...values.get(band), confirmed: new Set(confirmed) });
+    function show(index) {
+        current = index;
+        played = values[index].level;
+        onTone({ index, ...values[index], confirmed });
         update();
     }
 
     return {
         setLevel(level) {
-            const value = values.get(current);
+            const value = values[current];
             value.level = Math.min(value.max, Math.max(value.min, level));
             value.touched = true;
             update();
         },
 
-        // Einstellung übernehmen und zum nächsten offenen Band. notHeard: Regler am Anschlag, aber noch nicht am Ziel
+        // Einstellung übernehmen und zum nächsten offenen Ton. notHeard: Regler am Anschlag, aber noch nicht am Ziel
         confirm(notHeard = false) {
-            values.get(current).notHeard = notHeard;
+            values[current].notHeard = notHeard;
             confirmed.add(current);
-            const next = bands.find(band => !confirmed.has(band));
-            if (next === undefined) finish();
+            const next = values.findIndex((_, index) => !confirmed.has(index));
+            if (next < 0) finish();
             else show(next);
         },
 
-        // Zu einem anderen Band springen, z. B. um es noch einmal zu ändern
-        goTo(band) {
-            if (values.has(band)) show(band);
-        },
+        goTo: show, // zu einem anderen Ton springen, z. B. um ihn noch einmal zu ändern
 
         cancel() {
             cancelled = true;
             finish();
         },
 
-        // Liefert { thresholds: [{ level, notHeard } je eingestelltem Band], repeatDiff, falseClicks } oder null bei Abbruch
+        // Liefert [{ level, notHeard }] je Ton oder null bei Abbruch
         async run() {
             try {
                 show(current);
-                await api.startSilence(5000);
+                await api.startSilence(5000); // Musik schon vor dem ersten Ton stumm
                 while (running) {
                     changed = false;
-                    await api.startTestSignal({
-                        type: 'band', freq: TEST_BANDS[current].freq, level: values.get(current).level,
-                        durationMs: SLIDER_TEST.toneMs, hold: true
-                    });
-                    // Beim Verstellen sofort mit dem neuen Pegel weiter, sonst Pause bis zum nächsten Puls
-                    if (running && !changed) await wait(SLIDER_TEST.toneMs + SLIDER_TEST.pauseMs);
+                    // Leiser geht sofort, lauter nur in kleinen Schritten: Ein Ruck am Regler soll niemanden erschrecken
+                    const { level } = values[current];
+                    played = Math.min(level, played + SLIDER_TEST.riseStepDb);
+                    await api.startTestSignal({ ...tones[current].signal, level: played, durationMs: SLIDER_TEST.toneMs, hold: true });
+                    if (played < level) await sleep(SLIDER_TEST.riseStepMs);
+                    else if (running && !changed) await wait(SLIDER_TEST.toneMs + SLIDER_TEST.pauseMs);
                 }
-                if (cancelled) return null;
-                const thresholds = [];
-                values.forEach(({ level, notHeard }, band) => { thresholds[band] = { level, notHeard }; });
-                return { thresholds, repeatDiff: 0, falseClicks: 0 };
+                return cancelled ? null : values.map(({ level, notHeard }) => ({ level, notHeard }));
             } finally {
                 await api.stopTestSignal().catch(() => {});
             }

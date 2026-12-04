@@ -115,8 +115,6 @@ const actions = {
         };
     },
 
-    stopTestSignal: () => api.stopTestSignal().catch(() => {}), // Verbindung weg: der ESP32 schaltet selbst ab
-
     // Mittlerer Ausgangspegel L+R (dBFS) über seconds Sekunden, null ohne Messwerte.
     // Schaltet die Messwerte dafür vorübergehend ein.
     async measureOutputLevel(seconds) {

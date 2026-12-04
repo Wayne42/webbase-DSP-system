@@ -26,7 +26,7 @@ import { powerToDb } from './levels.js';
 const DB_PER_STEP = 10 * Math.log10(2); // 3,0103 dB je 1,0 im Rohwert
 const RAW_AT_0_DBFS = 30;
 
-export const bandRawToDb = raw => DB_PER_STEP * (raw - RAW_AT_0_DBFS);
+const bandRawToDb = raw => DB_PER_STEP * (raw - RAW_AT_0_DBFS);
 // Umkehrung, um Grenzen in dBFS in ein Diagramm mit Rohwerten zu zeichnen
 export const dbToBandRaw = db => db / DB_PER_STEP + RAW_AT_0_DBFS;
 

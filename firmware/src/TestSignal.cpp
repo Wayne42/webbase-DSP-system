@@ -6,8 +6,8 @@
 
 #include <Arduino.h>
 #include "TestSignal.h"
-#include "IO.h"
-#include "DSPSignals.h"
+#include "Dsp.h"
+#include "Sound.h"
 
 static const uint32_t FADE_MS = 100; // Wartezeit, bis die Gain-/Mute-Blöcke (HW slew) ausgeblendet haben
 
@@ -44,18 +44,6 @@ static void setState(State newState)
     stateSinceMs = millis();
 }
 
-static void writeValue(uint16_t address, float value)
-{
-    globalData->getSafeloadPtr()->write(address, &value, 1);
-}
-
-static void muteMusic(bool muted)
-{
-    auto *mute = globalData->getMute1Ptr();
-    mute->setTestSignalActive(muted);
-    mute->setHasChanged(true); // geschrieben in applyChangesToDsp()
-}
-
 // Bandpass (RBJ, 0 dB in der Mitte) in beide Filter von Test_Band schreiben; freqHz = 0: neutral
 static void writeBandFilter(float freqHz)
 {
@@ -71,15 +59,15 @@ static void writeBandFilter(float freqHz)
         coeffs[3] = -(1.0f - alpha) / a0;  // A2 und A1 speichert der DSP mit umgekehrtem Vorzeichen
         coeffs[4] = 2.0f * cosf(w) / a0;
     }
-    globalData->getSafeloadPtr()->write(DSPAddresses::Test_Band, coeffs, 5);
-    globalData->getSafeloadPtr()->write(DSPAddresses::Test_Band + 5, coeffs, 5);
+    dspSafeload(DSPAddresses::Test_Band, coeffs, 5);
+    dspSafeload(DSPAddresses::Test_Band + 5, coeffs, 5);
 }
 
 static void writeSourcesOff()
 {
     sourceLoaded = false;
-    writeValue(DSPAddresses::Test_Sine_Gain, 0.0f);
-    writeValue(DSPAddresses::Test_Noise_Enable, 0.0f);
+    dspSafeload(DSPAddresses::Test_Sine_Gain, 0.0f);
+    dspSafeload(DSPAddresses::Test_Noise_Enable, 0.0f);
 }
 
 static void writeSource()
@@ -89,18 +77,18 @@ static void writeSource()
     {
     case TestSignalType::Sine:
         // Schrittweite des Sinus-Blocks: 1,0 = halbe Abtastrate, also freq / (Abtastrate / 2) (aus dem Export nachgerechnet)
-        writeValue(DSPAddresses::Test_Sine_Increment, 2.0f * current.freqHz / DSP_SAMPLINGFREQ);
-        writeValue(DSPAddresses::Test_Sine_Gain, dBToFloat(TEST_SINE_MAX_DB));
+        dspSafeload(DSPAddresses::Test_Sine_Increment, 2.0f * current.freqHz / DSP_SAMPLINGFREQ);
+        dspSafeload(DSPAddresses::Test_Sine_Gain, dbToLinear(TEST_SINE_MAX_DB));
         break;
     case TestSignalType::Noise:
         writeBandFilter(0.0f);
-        writeValue(DSPAddresses::Test_Pink_OutputGain, dBToFloat(PINK_OUTPUT_DB));
-        writeValue(DSPAddresses::Test_Noise_Enable, 1.0f);
+        dspSafeload(DSPAddresses::Test_Pink_OutputGain, dbToLinear(PINK_OUTPUT_DB));
+        dspSafeload(DSPAddresses::Test_Noise_Enable, 1.0f);
         break;
     case TestSignalType::Band:
         writeBandFilter(current.freqHz);
-        writeValue(DSPAddresses::Test_Pink_OutputGain, dBToFloat(BAND_OUTPUT_DB));
-        writeValue(DSPAddresses::Test_Noise_Enable, 1.0f);
+        dspSafeload(DSPAddresses::Test_Pink_OutputGain, dbToLinear(BAND_OUTPUT_DB));
+        dspSafeload(DSPAddresses::Test_Noise_Enable, 1.0f);
         break;
     }
     loaded = current;
@@ -124,9 +112,9 @@ float testSignalMaxDb(TestSignalType type)
 //   Test_Gain = gewünschter Pegel - Höchstpegel. Beispiel Rauschband: -60 - (-15) = -45 dB -> Faktor 0,0056
 static void writeLevelAndSide()
 {
-    writeValue(DSPAddresses::Test_Mute_L, current.left ? 1.0f : 0.0f); // 1 = Ton an, 0 = stumm
-    writeValue(DSPAddresses::Test_Mute_R, current.right ? 1.0f : 0.0f);
-    writeValue(DSPAddresses::Test_Gain, dBToFloat(min(current.levelDb - testSignalMaxDb(current.type), 0.0f)));
+    dspSafeload(DSPAddresses::Test_Mute_L, current.left ? 1.0f : 0.0f); // 1 = Ton an, 0 = stumm
+    dspSafeload(DSPAddresses::Test_Mute_R, current.right ? 1.0f : 0.0f);
+    dspSafeload(DSPAddresses::Test_Gain, dbToLinear(min(current.levelDb - testSignalMaxDb(current.type), 0.0f)));
 }
 
 void testSignalStart(const TestSignal &signal)
@@ -146,15 +134,15 @@ void testSignalStart(const TestSignal &signal)
     {
         return; // blendet schon aus, danach startet das neue Signal
     }
-    muteMusic(true);
-    writeValue(DSPAddresses::Test_Gain, 0.0f);
+    setMusicMutedForTest(true);
+    dspSafeload(DSPAddresses::Test_Gain, 0.0f);
     setState(State::FadeOut);
 }
 
 void testSignalSilence(uint32_t durationMs)
 {
-    muteMusic(true);
-    writeValue(DSPAddresses::Test_Gain, 0.0f);
+    setMusicMutedForTest(true);
+    dspSafeload(DSPAddresses::Test_Gain, 0.0f);
     silentMs = durationMs;
     setState(State::Silent);
 }
@@ -165,17 +153,17 @@ void testSignalStop()
     {
         return;
     }
-    writeValue(DSPAddresses::Test_Gain, 0.0f);
+    dspSafeload(DSPAddresses::Test_Gain, 0.0f);
     setState(State::Release);
 }
 
 void testSignalReset()
 {
-    writeValue(DSPAddresses::Test_Gain, 0.0f);
-    writeValue(DSPAddresses::Test_Mute_L, 0.0f);
-    writeValue(DSPAddresses::Test_Mute_R, 0.0f);
+    dspSafeload(DSPAddresses::Test_Gain, 0.0f);
+    dspSafeload(DSPAddresses::Test_Mute_L, 0.0f);
+    dspSafeload(DSPAddresses::Test_Mute_R, 0.0f);
     writeSourcesOff();
-    muteMusic(false);
+    setMusicMutedForTest(false);
     setState(State::Idle);
 }
 
@@ -183,7 +171,7 @@ const char *testSignalResetAndCheck()
 {
     testSignalReset();
     writeBandFilter(0.0f); // neutral
-    writeValue(DSPAddresses::Test_Pink_OutputGain, dBToFloat(PINK_OUTPUT_DB));
+    dspSafeload(DSPAddresses::Test_Pink_OutputGain, dbToLinear(PINK_OUTPUT_DB));
     delay(5); // der DSP übernimmt Safeload-Werte erst mit dem nächsten Sample
 
     const struct
@@ -197,12 +185,12 @@ const char *testSignalResetAndCheck()
         {"Test_Mute_R", DSPAddresses::Test_Mute_R, 0.0f},
         {"Test_Sinus", DSPAddresses::Test_Sine_Gain, 0.0f},
         {"Test_White_Noise", DSPAddresses::Test_Noise_Enable, 0.0f},
-        {"Pink Flt1", DSPAddresses::Test_Pink_OutputGain, dBToFloat(PINK_OUTPUT_DB)},
+        {"Pink Flt1", DSPAddresses::Test_Pink_OutputGain, dbToLinear(PINK_OUTPUT_DB)},
     };
     const char *wrong = nullptr;
     for (const auto &check : checks)
     {
-        const float value = dspReadRegister(check.address);
+        const float value = dspRead(check.address);
         const bool same = fabsf(value - check.expected) < 0.001f;
         Serial.printf("[Testsignal] %s (Adresse %u): %.4f, erwartet %.4f%s\n", check.name, check.address, value, check.expected, same ? "" : "  <- FALSCH");
         if (!same && wrong == nullptr)
@@ -210,7 +198,7 @@ const char *testSignalResetAndCheck()
     }
     for (uint8_t i = 0; i < 10; i++) // 2 Filter x (B2, B1, B0, A2, A1), neutral: nur B0 = 1
     {
-        const float value = dspReadRegister(DSPAddresses::Test_Band + i);
+        const float value = dspRead(DSPAddresses::Test_Band + i);
         if (!(fabsf(value - (i % 5 == 2 ? 1.0f : 0.0f)) < 0.001f))
         {
             Serial.printf("[Testsignal] Test_Band (Adresse %u): %.4f  <- FALSCH\n", DSPAddresses::Test_Band + i, value);

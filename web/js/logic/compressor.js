@@ -1,6 +1,6 @@
 // -------------------------------------
 // Kompressor + Expander: Kennlinie und Prüfung der Bandwerte.
-// Die Formel muss zu GlobalData::Compressor::gainDb() in der Firmware passen. Hier dient sie nur der Anzeige,
+// Die Formel muss zu compressorGainDb() in firmware/src/Sound.cpp passen. Hier dient sie nur der Anzeige,
 // gerechnet wird für den DSP auf dem ESP32. Wer eine Seite ändert, muss die andere auch ändern!
 //
 // HERLEITUNG (alles in dBFS, x = Pegel am Eingang des Bands, y = Pegel am Ausgang, Verstärkung = y - x)

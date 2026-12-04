@@ -39,7 +39,7 @@ export const rawRows = (pre, post) => Array.from({ length: RTA_BAND_COUNT }, (_,
 export const averageBands = samples => samples[0].map((_, i) => meanPowerDb(samples.map(sample => dbToPower(sample[i]))));
 
 // Passender Bereich für die y-Achse: so eng wie möglich um die Werte, auf glatte Schritte gerundet
-export function fitRange(rows, marks = null) {
+function fitRange(rows, marks = null) {
     const levels = rows.flatMap(row => [row.pre, row.post]);
     const values = [...levels, ...(marks || [])].filter(value => value !== null);
     if (values.length === 0) return null;
@@ -55,7 +55,7 @@ export function fitRange(rows, marks = null) {
 }
 
 // Passender Bereich für Rohwerte: Das Format ist unbekannt, deshalb richtet er sich nur nach den Werten
-export function fitRawRange(rows, marks = null) {
+function fitRawRange(rows, marks = null) {
     const values = [...rows.flatMap(row => [row.pre, row.post]), ...(marks || [])].filter(value => value !== null);
     if (values.length === 0) return null;
     const min = Math.min(...values), max = Math.max(...values);

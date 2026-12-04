@@ -1,198 +1,129 @@
 /****************************************************************************
- * Filename:    Settings.cpp
- * Description: Einstellungen dauerhaft auf dem ESP32 speichern und beim Start an den DSP senden
- * License:     GPL-3.0 License
+ * Einstellungen speichern und laden, siehe Settings.h
+ * License: GPL-3.0 License
  *
  * Gespeichert wird ein JSON-Text im NVS (Preferences). Das NVS liegt in einer eigenen
  * Flash-Partition und bleibt daher auch beim Flashen neuer Firmware erhalten.
  * Dasselbe JSON liefert der Befehl /settings an die Weboberfläche.
  ****************************************************************************/
 
+#include <Arduino.h>
 #include <Preferences.h>
-#include "IO.h"
-#include "DSPSignals.h"
+#include "Settings.h"
+#include "Sound.h"
 #include "TestSignal.h"
 
 static const char *PREFS_NAMESPACE = "dsp";
 static const char *PREFS_KEY = "settings";
-static const uint16_t SETTINGS_VERSION = 1;
 
 static const uint32_t SAVE_DELAY_MS = 2000;       // erst speichern, wenn 2 s lang nichts mehr geändert wurde
 static const uint32_t BOOT_APPLY_DELAY_MS = 1000; // nach dem Start warten, bis der DSP aus dem EEPROM gebootet hat
 
 static bool saveRequested = false;
 static uint32_t lastChangeMs = 0;
-static bool bootApplyDone = false;
 
-// Zahlenreihe <-> JSON, für dB reicht eine Nachkommastelle
-static void addNumbers(JsonArray array, const float *values, size_t count, uint8_t digits = 1)
-{
-    for (size_t i = 0; i < count; i++)
-        array.add(serialized(String(values[i], (unsigned int)digits)));
-}
-static bool readNumbers(JsonArrayConst array, float *values, size_t count)
-{
-    if (array.size() != count)
-        return false;
-    for (size_t i = 0; i < count; i++)
-        values[i] = array[i].as<float>();
-    return true;
-}
+static const char *const WEB_DATA_KEYS[] = {"calibration", "hearing"};
+static JsonDocument webData;
 
 // -------------------------------------
-// GlobalData -> JSON
+// Einstellungen <-> JSON
 // -------------------------------------
 void settingsToJson(JsonDocument &doc)
 {
-    doc["version"] = SETTINGS_VERSION;
+    doc["version"] = 1;
+    doc["preGain"] = sound.preGainDb;
+    doc["postGain"] = sound.postGainDb;
+    doc["mute"] = sound.muted ? 0 : 1; // 1 = Ton an, 0 = stumm
 
-    doc["preGain"] = globalData->getGainPrePtr()->getGaindB();
-    doc["postGain"] = globalData->getGainPostPtr()->getGaindB();
-    doc["mute"] = globalData->getMute1Ptr()->getMute(); // 1 = Ton an, 0 = stumm
-
-    JsonArray filters = doc["filters"].to<JsonArray>();
-    for (uint8_t i = 0; i < NUM_FILTERS; i++)
+    for (const Filter &filter : sound.filters)
     {
-        const GlobalData::Filter *filter = globalData->getFilterPtr(i);
-        JsonObject f = filters.add<JsonObject>();
-        f["configured"] = filter->isConfigured();
-        f["freq"] = filter->getFreq();
-        f["gain"] = filter->getGain();
-        f["q"] = filter->getQ();
-        f["bypass"] = filter->getBypass();
+        JsonObject f = doc["filters"].add<JsonObject>();
+        f["configured"] = filter.isConfigured();
+        f["freq"] = filter.freq;
+        f["gain"] = filter.gain;
+        f["q"] = filter.q;
+        f["bypass"] = filter.bypass ? 1 : 0;
     }
 
-    const GlobalData::Limiter *limiter = globalData->getLimiterPtr();
-    JsonObject lim = doc["limiter"].to<JsonObject>();
-    lim["enabled"] = limiter->getEnabled();
-    lim["threshold"] = limiter->getThresholdDb();
+    doc["limiter"]["enabled"] = sound.limiterEnabled;
+    doc["limiter"]["threshold"] = sound.limiterThresholdDb;
 
-    const GlobalData::Compressor *comp = globalData->getCompressorPtr();
-    JsonObject c = doc["compressor"].to<JsonObject>();
-    c["compEnabled"] = comp->getCompEnabled();
-    c["expEnabled"] = comp->getExpEnabled();
-    JsonArray bands = c["bands"].to<JsonArray>();
-    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    doc["compressor"]["compEnabled"] = sound.compEnabled;
+    doc["compressor"]["expEnabled"] = sound.expEnabled;
+    for (const CompressorBand &band : sound.compBands)
     {
-        const GlobalData::Compressor::Band &band = comp->getBand(b);
-        JsonObject o = bands.add<JsonObject>();
-        o["expThreshold"] = band.expThreshold;
-        o["threshold"] = band.threshold;
-        o["ratio"] = band.ratio;
+        JsonObject b = doc["compressor"]["bands"].add<JsonObject>();
+        b["expThreshold"] = band.expThreshold;
+        b["threshold"] = band.threshold;
+        b["ratio"] = band.ratio;
     }
 
-    const GlobalData::Calibration &cal = globalData->getCalibration();
-    JsonObject calibration = doc["calibration"].to<JsonObject>();
-    calibration["valid"] = cal.valid;
-    calibration["offset"] = cal.offsetDb; // dB SPL = Ausgangspegel dBFS + offset
-    if (cal.valid && cal.hasTable)
-    {
-        calibration["level"] = serialized(String(cal.levelDb, 1));
-        calibration["mic"] = serialized(String(cal.micDb, 1));
-        calibration["micOffset"] = serialized(String(cal.micOffsetDb, 1));
-        addNumbers(calibration["bandLevels"].to<JsonArray>(), cal.bandLevelsDb, NUM_RTA_BANDS);
-        addNumbers(calibration["bandMics"].to<JsonArray>(), cal.bandMicsDb, NUM_RTA_BANDS);
-        if (cal.hasRaws)
-            addNumbers(calibration["bandRaws"].to<JsonArray>(), cal.bandRaws, NUM_RTA_BANDS, 8);
-    }
-
-    if (globalData->getHearing().valid)
-    {
-        addNumbers(doc["hearing"].to<JsonArray>(), globalData->getHearing().thresholdsSpl, NUM_RTA_BANDS);
-    }
+    for (const char *key : WEB_DATA_KEYS)
+        if (!webData[key].isNull())
+            doc[key] = webData[key];
 }
 
-// -------------------------------------
-// JSON -> GlobalData (fehlende Felder behalten ihren Startwert)
-// -------------------------------------
+// Fehlende Felder behalten ihren Startwert
 static void settingsFromJson(const JsonDocument &doc)
 {
-    if (doc["preGain"].is<float>())
-        globalData->getGainPrePtr()->setGaindB(doc["preGain"].as<float>());
-    if (doc["postGain"].is<float>())
-        globalData->getGainPostPtr()->setGaindB(doc["postGain"].as<float>());
-    if (doc["mute"].is<int>())
-        globalData->getMute1Ptr()->setMute(doc["mute"].as<int>() == 0 ? 0 : 1);
+    sound.preGainDb = doc["preGain"] | sound.preGainDb;
+    sound.postGainDb = doc["postGain"] | sound.postGainDb;
+    sound.muted = (doc["mute"] | 1) == 0;
 
-    JsonArrayConst filters = doc["filters"].as<JsonArrayConst>();
-    for (uint8_t i = 0; i < NUM_FILTERS && i < filters.size(); i++)
+    for (uint8_t i = 0; i < NUM_FILTERS; i++)
     {
-        JsonObjectConst f = filters[i];
-        GlobalData::Filter *filter = globalData->getFilterPtr(i);
-        filter->setFreq(f["freq"] | 0.0f);
-        filter->setGain(f["gain"] | 0.0f);
-        filter->setQ(f["q"] | 0.0f);
-        filter->setBypass((f["bypass"] | 0) == 1 ? 1 : 0);
+        JsonVariantConst f = doc["filters"][i];
+        sound.filters[i].freq = f["freq"] | 0.0f;
+        sound.filters[i].gain = f["gain"] | 0.0f;
+        sound.filters[i].q = f["q"] | 0.0f;
+        sound.filters[i].bypass = (f["bypass"] | 0) == 1;
     }
 
-    JsonObjectConst lim = doc["limiter"];
-    if (!lim.isNull())
+    sound.limiterEnabled = doc["limiter"]["enabled"] | true;
+    sound.setLimiterThreshold(doc["limiter"]["threshold"] | sound.limiterThresholdDb);
+
+    sound.compEnabled = doc["compressor"]["compEnabled"] | true;
+    sound.expEnabled = doc["compressor"]["expEnabled"] | true;
+    for (uint8_t i = 0; i < NUM_COMP_BANDS; i++)
     {
-        GlobalData::Limiter *limiter = globalData->getLimiterPtr();
-        limiter->setEnabled(lim["enabled"] | true);
-        const float defaultThreshold = GlobalData::Limiter::MAIN_THRESHOLD_DB; // Kopie: static constexpr nicht per Referenz übergeben
-        limiter->setThresholdDb(lim["threshold"] | defaultThreshold);
+        JsonVariantConst b = doc["compressor"]["bands"][i];
+        CompressorBand band;
+        band.expThreshold = b["expThreshold"] | band.expThreshold;
+        band.threshold = b["threshold"] | band.threshold;
+        band.ratio = b["ratio"] | band.ratio;
+        sound.setCompBand(i, band);
     }
 
-    JsonObjectConst c = doc["compressor"];
-    if (!c.isNull())
-    {
-        GlobalData::Compressor *comp = globalData->getCompressorPtr();
-        comp->setCompEnabled(c["compEnabled"] | true);
-        comp->setExpEnabled(c["expEnabled"] | true);
-        JsonArrayConst bands = c["bands"].as<JsonArrayConst>();
-        for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS && b < bands.size(); b++)
-        {
-            const GlobalData::Compressor::Band &current = comp->getBand(b);
-            comp->setBand(b,
-                          bands[b]["expThreshold"] | current.expThreshold,
-                          bands[b]["threshold"] | current.threshold,
-                          bands[b]["ratio"] | current.ratio);
-        }
-    }
-
-    JsonObjectConst calibration = doc["calibration"];
-    if (!calibration.isNull())
-    {
-        GlobalData::Calibration cal;
-        cal.valid = calibration["valid"] | false;
-        cal.offsetDb = calibration["offset"] | 0.0f;
-        cal.levelDb = calibration["level"] | 0.0f;
-        cal.micDb = calibration["mic"] | 0.0f;
-        cal.micOffsetDb = calibration["micOffset"] | 0.0f;
-        cal.hasTable = readNumbers(calibration["bandLevels"], cal.bandLevelsDb, NUM_RTA_BANDS) &&
-                       readNumbers(calibration["bandMics"], cal.bandMicsDb, NUM_RTA_BANDS);
-        cal.hasRaws = readNumbers(calibration["bandRaws"], cal.bandRaws, NUM_RTA_BANDS);
-        globalData->setCalibration(cal);
-    }
-
-    GlobalData::Hearing hearing;
-    hearing.valid = readNumbers(doc["hearing"], hearing.thresholdsSpl, NUM_RTA_BANDS);
-    globalData->setHearing(hearing);
+    for (const char *key : WEB_DATA_KEYS)
+        webData[key] = doc[key];
 }
 
+void settingsStoreWebData(const char *key, JsonVariantConst value)
+{
+    JsonDocument updated; // neu aufbauen, damit der Speicher des alten Werts frei wird
+    for (const char *other : WEB_DATA_KEYS)
+        updated[other] = strcmp(other, key) == 0 ? value : webData[other].as<JsonVariantConst>();
+    webData = updated;
+    settingsMarkChanged();
+}
+
+// -------------------------------------
+// Speichern und Laden
+// -------------------------------------
 void settingsLoad()
 {
     Preferences prefs;
-    if (!prefs.begin(PREFS_NAMESPACE, true)) // nur lesen
+    String json;
+    if (prefs.begin(PREFS_NAMESPACE, true)) // nur lesen
     {
-        Serial.println("[Settings] Noch keine gespeicherten Einstellungen -> Startwerte");
-        return;
-    }
-    String json = prefs.getString(PREFS_KEY, "");
-    prefs.end();
-
-    if (json.isEmpty())
-    {
-        Serial.println("[Settings] Noch keine gespeicherten Einstellungen -> Startwerte");
-        return;
+        json = prefs.getString(PREFS_KEY, "");
+        prefs.end();
     }
 
     JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, json);
-    if (error)
+    if (json.isEmpty() || deserializeJson(doc, json))
     {
-        Serial.println("[Settings] Gespeicherte Einstellungen ungültig (" + String(error.c_str()) + ") -> Startwerte");
+        Serial.println("[Settings] Keine gültigen Einstellungen gespeichert -> Startwerte");
         return;
     }
     settingsFromJson(doc);
@@ -207,20 +138,9 @@ static void settingsSave()
     serializeJson(doc, json);
 
     Preferences prefs;
-    if (!prefs.begin(PREFS_NAMESPACE, false))
-    {
-        Serial.println("[Settings] Fehler: NVS konnte nicht geöffnet werden");
-        return;
-    }
-    const size_t written = prefs.putString(PREFS_KEY, json);
+    const bool saved = prefs.begin(PREFS_NAMESPACE, false) && prefs.putString(PREFS_KEY, json) > 0;
     prefs.end();
-
-    if (written == 0)
-    {
-        Serial.println("[Settings] Fehler beim Speichern");
-        return;
-    }
-    Serial.println("[Settings] Gespeichert (" + String(json.length()) + " Bytes)");
+    Serial.println((saved ? "[Settings] Gespeichert (" : "[Settings] FEHLER beim Speichern (") + String(json.length()) + " Bytes)");
 }
 
 void settingsMarkChanged()
@@ -229,92 +149,49 @@ void settingsMarkChanged()
     lastChangeMs = millis();
 }
 
-// Setzt die Änderungs-Flags aller Komponenten -> applyChangesToDsp() schreibt sie in den DSP
-void settingsApplyAllToDsp()
-{
-    testSignalReset(); // definierter Anfang: kein Testton, Musik an (sofern nicht stumm)
-    globalData->getGainPrePtr()->setHasChanged(true);
-    globalData->getGainPostPtr()->setHasChanged(true);
-    globalData->getMute1Ptr()->setHasChanged(true);
-    globalData->getLimiterPtr()->setHasChanged(true);
-    globalData->getCompressorPtr()->setHasChanged(true);
-
-    for (uint8_t i = 0; i < NUM_FILTERS; i++)
-    {
-        GlobalData::Filter *filter = globalData->getFilterPtr(i);
-        if (!filter->isConfigured())
-        {
-            continue; // nie eingestellt -> DSP-Startwert behalten
-        }
-        // Koeffizienten immer berechnen, damit ein späteres Aufheben des Bypass die richtigen Werte schreibt
-        calculateFilterCoefficients(*filter);
-        if (filter->getBypass() == 1)
-        {
-            filter->setHasChangedBypassed(true); // schreibt neutrale Koeffizienten
-        }
-        else
-        {
-            filter->setHasChanged(true);
-        }
-    }
-    Serial.println("[Settings] Alle Einstellungen werden an den DSP übertragen");
-}
-
-void settingsReset()
-{
-    globalData->getGainPrePtr()->setGaindB(0.0f);
-    globalData->getGainPrePtr()->setDiagBypass(false);
-    globalData->getGainPostPtr()->setGaindB(0.0f);
-    globalData->getMute1Ptr()->setMute(1); // Ton an
-
-    globalData->setEqDiagBypass(false);
-    for (uint8_t i = 0; i < NUM_FILTERS; i++)
-    {
-        GlobalData::Filter *filter = globalData->getFilterPtr(i);
-        filter->setFreq(0.0f); // 0 = nicht eingestellt
-        filter->setGain(0.0f);
-        filter->setQ(0.0f);
-        filter->setB0(1.0);
-        filter->setB1(0.0);
-        filter->setB2(0.0);
-        filter->setA1(0.0);
-        filter->setA2(0.0);
-        filter->setBypass(1);
-        filter->setHasChanged(false);
-        filter->setHasChangedBypassed(true); // schreibt neutrale Koeffizienten
-    }
-
-    GlobalData::Compressor *comp = globalData->getCompressorPtr();
-    comp->setCompEnabled(false);
-    comp->setExpEnabled(false);
-    comp->setDiagBypassComp(false);
-    comp->setDiagBypassExp(false);
-    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
-    {
-        comp->setBand(b, -60.0f, -40.0f, 2.0f); // Startwerte, wirken erst nach dem Einschalten
-    }
-
-    GlobalData::Limiter *limiter = globalData->getLimiterPtr(); // bleibt an: Schutz
-    const float defaultThreshold = GlobalData::Limiter::MAIN_THRESHOLD_DB;
-    limiter->setEnabled(true);
-    limiter->setDiagBypass(false);
-    limiter->setThresholdDb(defaultThreshold);
-
-    settingsApplyAllToDsp();
-    settingsMarkChanged();
-}
-
 void settingsLoop()
 {
+    static bool bootApplyDone = false;
     if (!bootApplyDone && millis() > BOOT_APPLY_DELAY_MS)
     {
         bootApplyDone = true;
         settingsApplyAllToDsp();
     }
 
+    // Nicht jede Änderung sofort speichern: Der Flash-Speicher verträgt nur begrenzt viele Schreibvorgänge
     if (saveRequested && millis() - lastChangeMs > SAVE_DELAY_MS)
     {
         saveRequested = false;
         settingsSave();
     }
+}
+
+// -------------------------------------
+// Alles senden / zurücksetzen
+// -------------------------------------
+static void applyToDsp(bool withUnconfiguredFilters)
+{
+    testSignalReset(); // definierter Anfang: kein Testton, Musik an (sofern nicht stumm)
+    writePreGain();
+    writePostGain();
+    writeLimiter();
+    writeCompressor();
+    for (uint8_t i = 0; i < NUM_FILTERS; i++)
+        if (withUnconfiguredFilters || sound.filters[i].isConfigured())
+            writeFilter(i);
+}
+
+// Nie eingestellte Filter behalten den Startwert aus dem DSP-Programm
+void settingsApplyAllToDsp() { applyToDsp(false); }
+
+void settingsReset()
+{
+    sound = Sound(); // Startwerte, der Limiter ist darin zum Schutz an
+    sound.compEnabled = false;
+    sound.expEnabled = false;
+    for (Filter &filter : sound.filters)
+        filter.bypass = true;
+    diagBypass = DiagBypass();
+    applyToDsp(true);
+    settingsMarkChanged();
 }

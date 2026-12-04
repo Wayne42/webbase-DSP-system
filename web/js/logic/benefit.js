@@ -17,7 +17,7 @@ import { BENEFIT } from '../config.js';
 import { clamp } from './numbers.js';
 
 // Anteil 0 ... 1 des Gehörten. levels: dB SPL je Band (null = kein Signal); thresholds: Hörschwelle je Band in dB SPL
-export function audibility(levels, thresholds, changeDb = 0) {
+function audibility(levels, thresholds, changeDb = 0) {
     const total = BENEFIT.importance.reduce((a, b) => a + b, 0);
     return levels.reduce((sum, level, i) => {
         if (level === null) return sum;
