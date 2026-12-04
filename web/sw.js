@@ -2,7 +2,7 @@
 // Strategie "Netz zuerst": online gibt es immer die neueste Version, offline die zuletzt geladene.
 // Neue Dateien der Weboberfläche hier eintragen, damit sie offline verfügbar sind.
 
-const CACHE = 'dsp-hoergeraet-v8'; // erhöhen, wenn sich die Dateiliste ändert
+const CACHE = 'dsp-hoergeraet-v9'; // erhöhen, wenn sich die Dateiliste ändert
 const FILES = [
     './',
     'index.html',
@@ -32,6 +32,7 @@ const FILES = [
     'js/state/store.js',
     'js/ui/charts/boost-chart.js',
     'js/ui/charts/compressor-chart.js',
+    'js/ui/charts/live-levels.js',
     'js/ui/charts/rta-chart.js',
     'js/ui/collapsible.js',
     'js/ui/compressor.js',
@@ -41,12 +42,14 @@ const FILES = [
     'js/ui/dom.js',
     'js/ui/filters.js',
     'js/ui/fitting-explanation.js',
+    'js/ui/fitting-dynamics.js',
     'js/ui/fitting-hearing.js',
     'js/ui/fitting.js',
     'js/ui/gains.js',
     'js/ui/limiter.js',
     'js/ui/meter.js',
     'js/ui/mute-and-system.js',
+    'js/ui/slider-panel.js',
     'js/ui/navigation.js',
     'manifest.webmanifest',
     'icons/icon-192.png',

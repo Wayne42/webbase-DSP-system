@@ -45,6 +45,32 @@ function whyEq({ min, extra, boost }, { thresholdSpl, loss, masked, notHeard }, 
 // Was das Verhältnis bedeutet, z. B. 2:1 -> "Was 10 dB über der Grenze liegt, ist danach nur noch 5 dB darüber."
 const dynamicsStrength = ratio => `Was 10 dB über der Grenze liegt, ist danach nur noch ${formatCompact(10 / ratio)} dB darüber.`;
 
+function whyCompressor({ ratio, loss, comfort }) {
+    if (!comfort) { // Obergrenze übersprungen
+        return ratio > 1
+            ? `Du hörst hier im Schnitt ${round(loss)} schlechter. ${dynamicsStrength(ratio)}`
+            : `Du hörst hier im Schnitt nur ${round(loss)} schlechter. Unter ${FITTING.ratios[0].loss} dB ist keine Bremse nötig.`;
+    }
+    const limit = comfort.atMax
+        ? `Auch der lauteste Testton (${round(comfort.testedSpl)}) war dir angenehm. Lauter testet die App nicht und rechnet mit ${round(comfort.comfortSpl)} als Obergrenze.`
+        : `Bis ${round(comfort.comfortSpl)} ist es dir angenehm.`;
+    return ratio > 1
+        ? `${limit} Laute Stellen kämen mit PreGain und Equalizer auf etwa ${round(comfort.loudSpl)}. ${dynamicsStrength(ratio)}`
+        : `${limit} Laute Stellen kommen nur auf etwa ${round(comfort.loudSpl)}, es ist keine Bremse nötig.`;
+}
+
+function whyExpander({ boost, hiss, expOn }, preGain) {
+    if (!hiss) { // Grundrauschen übersprungen
+        return expOn ? `PreGain und Equalizer heben hier zusammen bis zu ${db(boost)} an, also auch leises Rauschen.` : 'Hier wird nichts angehoben, also auch kein Rauschen.';
+    }
+    const level = hiss.level < -110 ? 'Am Eingang rauscht es hier kaum messbar (unter −110 dBFS).'
+        : `Am Eingang rauscht es hier mit ${dbfs(Math.round(hiss.level))}` + (preGain > 0 ? `, nach dem PreGain sind das ${dbfs(Math.round(hiss.level + preGain))}.` : '.');
+    if (!hiss.audible) return `${level} Auch nach der Anhebung hörst du das nicht.`;
+    return `${level} Nach der Anhebung um bis zu ${db(boost)} könntest du das hören. ` + (hiss.limited
+        ? 'Die Grenze liegt tiefer als nötig, weil sonst auch leise Musik und Silben verschwinden würden.'
+        : `Die Grenze liegt ${FITTING.expAboveHissDb} dB darüber.`);
+}
+
 // Liefert [{ title, purpose, rows: [{ name, value, why, neutral }] }]
 export function explainFitting({ hearing, eq, dynamics, preGain, noise }) {
     const compRow = (b, value, why) => ({ name: COMP_BANDS[b].range, value: value || 'aus', why, neutral: !value });
@@ -69,21 +95,15 @@ export function explainFitting({ hearing, eq, dynamics, preGain, noise }) {
         },
         {
             title: 'Kompressor',
-            purpose: 'Macht nur laute Stellen leiser, damit sie durch die Anhebung nicht unangenehm laut werden. Laute Töne wirken trotz ' +
-                'Hörverlust fast so laut wie sonst: Je größer der Verlust, desto stärker wird gebremst. Normale Sprache liegt darunter und bleibt unverändert.',
-            rows: dynamics.bands.map(({ ratio, threshold, loss }, b) => (ratio > 1
-                ? compRow(b, `${formatCompact(ratio)}:1 ab ${dbfs(threshold)}`,
-                    `Du hörst hier im Schnitt ${round(loss)} schlechter. ${dynamicsStrength(ratio)}`)
-                : compRow(b, null, `Du hörst hier im Schnitt nur ${round(loss)} schlechter. Unter ${FITTING.ratios[0].loss} dB ist keine Bremse nötig.`)))
+            purpose: 'Macht nur laute Stellen leiser, damit sie durch die Anhebung nicht unangenehm laut werden. Normale Sprache bleibt unverändert.',
+            rows: dynamics.bands.map((band, b) =>
+                compRow(b, band.ratio > 1 ? `${formatCompact(band.ratio)}:1 ab ${dbfs(band.threshold)}` : null, whyCompressor(band)))
         },
         {
             title: 'Expander',
-            purpose: 'Macht sehr leises Rauschen noch leiser, damit die Anhebung es nicht hörbar macht. ' +
-                'Die Grenze liegt unter leisen Silben und unter den leisen Stellen, die der PreGain hörbar macht. Die bleiben also erhalten.',
-            rows: dynamics.bands.map(({ expThreshold, boost }, b) => (boost > 0
-                ? compRow(b, `1:${COMP_EXP_RATIO} unter ${dbfs(expThreshold)}`,
-                    `PreGain und Equalizer heben hier zusammen bis zu ${db(boost)} an, also auch leises Rauschen.`)
-                : compRow(b, null, 'Hier wird nichts angehoben, also auch kein Rauschen.')))
+            purpose: 'Macht das Grundrauschen leiser, damit die Anhebung es nicht hörbar macht. Leise Silben und leise Musik bleiben erhalten.',
+            rows: dynamics.bands.map((band, b) =>
+                compRow(b, band.expOn ? `1:${COMP_EXP_RATIO} unter ${dbfs(band.expThreshold)}` : null, whyExpander(band, preGain)))
         }
     ];
 }

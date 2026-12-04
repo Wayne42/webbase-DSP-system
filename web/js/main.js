@@ -51,6 +51,7 @@ const store = createStore({
 // -------------------------------------
 // Aktionen, die mehrere Teile betreffen
 // -------------------------------------
+let meterWatchers = 0; // wie viele Schritte gerade Messwerte brauchen
 const actions = {
     isConnected: () => transport.isReady(),
     connect: () => transport.connect(),
@@ -92,19 +93,31 @@ const actions = {
     setLiveMeter(on) {
         preferences.set(PREF_KEYS.liveMeter, on);
         store.set({ liveMeter: on, meter: null });
-        transport.setMeterEnabled(on);
+        if (meterWatchers === 0) transport.setMeterEnabled(on);
+    },
+
+    // Messwerte vorübergehend abonnieren, unabhängig vom Schalter "Live-Messwerte". Liefert eine Stopp-Funktion.
+    watchMeter(handler) {
+        transport.onMeter(handler);
+        meterWatchers++;
+        transport.setMeterEnabled(true);
+        let active = true;
+        return () => {
+            if (!active) return;
+            active = false;
+            transport.offMeter(handler);
+            meterWatchers--;
+            if (meterWatchers === 0) transport.setMeterEnabled(store.get().liveMeter);
+        };
     },
 
     // Mittlerer Ausgangspegel L+R (dBFS) über seconds Sekunden, null ohne Messwerte.
     // Schaltet die Messwerte dafür vorübergehend ein.
     async measureOutputLevel(seconds) {
         const powers = [];
-        const handler = data => powers.push(dbToPower(sumLevelsDb(data.Left, data.Right)));
-        transport.onMeter(handler);
-        await transport.setMeterEnabled(true);
+        const stop = actions.watchMeter(data => powers.push(dbToPower(sumLevelsDb(data.Left, data.Right))));
         await new Promise(resolve => setTimeout(resolve, seconds * 1000));
-        await transport.setMeterEnabled(store.get().liveMeter); // zurück auf die Einstellung des Schalters
-        transport.offMeter(handler);
+        stop();
         return powers.length ? meanPowerDb(powers) : null;
     }
 };

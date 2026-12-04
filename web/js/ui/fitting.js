@@ -1,8 +1,9 @@
 // -------------------------------------
 // Darstellung: Ansicht "Kalibrierung & Hörtest", ein Schritt nach dem anderen
-//   1 Zurücksetzen und Verstärker einstellen -> 2 leiseste Lautstärke (PreGain) -> 3 Einmessen -> 4 Hörtest -> 5 Ergebnis
-// Die Schritte 2 bis 4 speichern ihr Ergebnis einzeln und lassen sich jederzeit einzeln wiederholen.
-// Hörtest: ui/fitting-hearing.js; Abläufe: services/noise-threshold.js, services/room-measurement.js; Rechenregeln: logic/fitting.js
+//   1 Zurücksetzen und Verstärker einstellen -> 2 leiseste Lautstärke (PreGain) -> 3 Einmessen -> 4 Hörtest (EQ)
+//   -> 5 Obergrenze (Kompressor) -> 6 Grundrauschen (Expander) -> 7 Ergebnis
+// Die Schritte 2 bis 6 speichern ihr Ergebnis einzeln und lassen sich jederzeit einzeln wiederholen.
+// Hörtest: ui/fitting-hearing.js; Obergrenze und Grundrauschen: ui/fitting-dynamics.js; Abläufe: services/noise-threshold.js, services/room-measurement.js; Rechenregeln: logic/fitting.js
 // -------------------------------------
 
 import { CALIBRATION, FILTER_COUNT, FILTER_TYPE, FITTING, TEST_BANDS } from '../config.js';
@@ -17,10 +18,13 @@ import { formatCompact, formatDbChange, formatFreq } from '../logic/numbers.js';
 import { PREF_KEYS, preferences } from '../state/preferences.js';
 import { createBoostChart } from './charts/boost-chart.js';
 import { explainFitting } from './fitting-explanation.js';
+import { initDynamicsSteps } from './fitting-dynamics.js';
 import { initHearingStep } from './fitting-hearing.js';
+import { createLiveLevels } from './charts/live-levels.js';
+import { combineChannels } from '../logic/rta.js';
 
-const STEP_NUMBERS = { fitPrepare: 1, fitVolume: 1, fitNoise: 2, fitMeasure: 3, fitTest: 4, fitResult: 5 };
-const MEASURE_STEPS = ['fitNoise', 'fitMeasure', 'fitTest']; // Reihenfolge
+const STEP_NUMBERS = { fitPrepare: 1, fitVolume: 1, fitNoise: 2, fitMeasure: 3, fitTest: 4, fitLoud: 5, fitHiss: 6, fitResult: 7 };
+const MEASURE_STEPS = ['fitNoise', 'fitMeasure', 'fitTest', 'fitLoud', 'fitHiss']; // Reihenfolge
 const RAMP_STEP_DB = 2; // PreGain in Schritten hochfahren, damit die Musik nicht plötzlich laut wird
 const RAMP_STEP_MS = 150;
 const BYPASS_ALL = { pre: true, eq: true, comp: true, exp: true, limiter: false };
@@ -33,8 +37,11 @@ export function initFitting({ api, store, actions }) {
     let room = preferences.get(PREF_KEYS.fittingRoom, null);             // { offset, bandOffsets, ambientSpl }
     let hearingResult = preferences.get(PREF_KEYS.fittingHearing, null); // { thresholds, repeatDiff, falseClicks }
     let noise = preferences.get(PREF_KEYS.fittingNoise, null) || (hearingResult && hearingResult.noise) || null; // { level, notHeard }
+    let loud = preferences.get(PREF_KEYS.fittingLoud, null);             // { bands: [{ level, atMax }] } oder { skipped: true }
+    let hiss = preferences.get(PREF_KEYS.fittingHiss, null);             // { bands: [dBFS] } oder { skipped: true }
     // Schritte, die noch fehlen; beim Neubeginn alle
-    const openSteps = new Set(MEASURE_STEPS.filter(step => !{ fitNoise: noise, fitMeasure: room, fitTest: hearingResult }[step]));
+    const saved = { fitNoise: noise, fitMeasure: room, fitTest: hearingResult, fitLoud: loud, fitHiss: hiss };
+    const openSteps = new Set(MEASURE_STEPS.filter(step => !saved[step]));
     let strength = preferences.get(PREF_KEYS.fittingStrength, 'medium');
     if (!FITTING.strengths[strength]) strength = 'medium';
     let currentStep = 'fitPrepare';
@@ -52,6 +59,8 @@ export function initFitting({ api, store, actions }) {
 
     // --- Schritte ---
     function showStep(id) {
+        dynamicsSteps.stop(); // keine Messwerte mehr abfragen, der neue Schritt schaltet sie bei Bedarf selbst ein
+        stopResultLive();
         currentStep = id;
         Object.keys(STEP_NUMBERS).forEach(step => { $(step).hidden = step !== id; });
         renderProgress();
@@ -84,7 +93,7 @@ export function initFitting({ api, store, actions }) {
         });
     }
 
-    const openers = { fitPrepare: () => showStep('fitPrepare'), fitNoise: showNoise, fitMeasure: showMeasure, fitTest: showTest, fitResult: showResult };
+    const openers = { fitPrepare: () => showStep('fitPrepare'), fitNoise: showNoise, fitMeasure: showMeasure, fitTest: showTest, fitLoud: showLoud, fitHiss: showHiss, fitResult: showResult };
     document.querySelectorAll('#viewFitting [data-step]').forEach(button => button.addEventListener('click', () => openers[button.dataset.step]()));
 
     // Schritt fertig: weiter zum nächsten, der noch fehlt; fehlt keiner, alles einstellen und das Ergebnis zeigen
@@ -295,7 +304,7 @@ export function initFitting({ api, store, actions }) {
         hearingStep.show();
     }
     const heardButtons = [$('fitNoiseHeard'), $('fitHeard')];
-    const cancelButtons = [$('fitNoiseCancel'), $('fitTestCancel')];
+    const cancelButtons = [$('fitNoiseCancel'), $('fitTestCancel'), $('fitLoudCancel')];
     function press() {
         if (!test || !test.press) return;
         test.press();
@@ -310,7 +319,55 @@ export function initFitting({ api, store, actions }) {
         if (!event.repeat) press();
     });
 
-    // --- 5 Ergebnis ---
+    // --- 5 Obergrenze (Kompressor) und 6 Grundrauschen (Expander) ---
+    const dynamicsSteps = initDynamicsSteps({
+        api, store, onClick, runTest, watchMeter: actions.watchMeter,
+        getRoom: () => room,
+        getThresholds: () => hearingResult.thresholds,
+        onLoud: bands => {
+            loud = bands ? { bands } : { skipped: true };
+            preferences.set(PREF_KEYS.fittingLoud, loud);
+            return completeStep('fitLoud');
+        },
+        onHiss: result => {
+            hiss = result || { skipped: true };
+            preferences.set(PREF_KEYS.fittingHiss, hiss);
+            return completeStep('fitHiss');
+        }
+    });
+    function showLoud() {
+        showStep('fitLoud');
+        dynamicsSteps.showLoud();
+    }
+    function showHiss() {
+        showStep('fitHiss');
+        dynamicsSteps.showHiss();
+    }
+
+    // --- 7 Ergebnis ---
+    // Live-Diagramm vorher/nachher; abschaltbar, weil die laufende Abfrage ein leises Störgeräusch verursachen kann
+    const resultLevels = createLiveLevels({ container: $('fitLiveChart'), tooltip: $('fitTooltip'), card: $('fitCard') });
+    store.subscribe(({ rtaFreqs }) => { if (rtaFreqs && rtaFreqs.preL) resultLevels.setFrequencies(rtaFreqs.preL); }, ['rtaFreqs']);
+    let stopLive = null;
+    function stopResultLive() {
+        if (stopLive) stopLive();
+        stopLive = null;
+    }
+    function showResultLive() {
+        const on = preferences.get(PREF_KEYS.fittingLive, true) !== false;
+        $('fitLiveArea').hidden = !on;
+        $('fitLiveToggle').textContent = on ? 'Live-Diagramm ausblenden' : 'Live-Diagramm einblenden';
+        stopResultLive();
+        if (!on) return;
+        resultLevels.restart();
+        stopLive = actions.watchMeter(({ Rta }) =>
+            resultLevels.update(combineChannels(Rta.preL, Rta.preR), combineChannels(Rta.postL, Rta.postR), store.get().muted));
+    }
+    $('fitLiveToggle').addEventListener('click', () => {
+        preferences.set(PREF_KEYS.fittingLive, preferences.get(PREF_KEYS.fittingLive, true) === false);
+        showResultLive();
+    });
+
     const chart = createBoostChart({
         container: $('fitChart'), tooltip: $('fitTooltip'), card: $('fitCard'),
         tooltipText: i => {
@@ -337,7 +394,7 @@ export function initFitting({ api, store, actions }) {
         const hearing = computeHearing({ ...room, thresholds: hearingResult.thresholds });
         const preGain = computePreGain(noise.level);
         const eq = computeEq(hearing, strength, preGain);
-        const dynamics = computeDynamics(hearing, eq, room.offset, preGain);
+        const dynamics = computeDynamics(hearing, eq, room, preGain, { loud: loud.bands || null, hiss: hiss.bands ? hiss : null });
         fitting = { hearing, eq, dynamics, preGain, noise };
 
         setPressed(strengthButtons, button => button.dataset.strength === strength);
@@ -362,6 +419,7 @@ export function initFitting({ api, store, actions }) {
         showStep('fitResult');
         renderResult();
         showCompare();
+        showResultLive();
     }
 
     let sentPreGain = null; // zuletzt gesendeter PreGain, null = unbekannt

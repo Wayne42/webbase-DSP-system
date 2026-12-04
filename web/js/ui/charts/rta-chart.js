@@ -35,6 +35,8 @@ export function createRtaChart({ container, onHover, onLeave }) {
     });
     const series = { pre: createSeries('pre'), post: createSeries('post') };
 
+    const markLines = bands.map(i => svgEl('line', { class: 'rta-mark', x1: PAD.left + i * bandW + 4, x2: PAD.left + (i + 1) * bandW - 4, visibility: 'hidden' }, svg));
+
     bands.forEach(i => {
         const hit = svgEl('rect', { class: 'hit', x: PAD.left + i * bandW, y: 0, width: bandW, height: SIZE.height }, svg);
         ['pointerenter', 'pointermove', 'pointerdown'].forEach(type => hit.addEventListener(type, event => onHover(i, event)));
@@ -72,14 +74,24 @@ export function createRtaChart({ container, onHover, onLeave }) {
             freqs.forEach((f, i) => { labels[i].textContent = formatFreqShort(f); });
         },
 
-        // rows: [{ pre, post, diff }] je Band; newRange: { min, max, step } der y-Achse
-        update(rows, newRange) {
+        // rows: [{ pre, post, diff }] je Band; newRange: { min, max, step } der y-Achse; marks: Grenze je Band oder null
+        update(rows, newRange, marks = null) {
             if (newRange !== range) {
                 range = newRange;
                 drawGrid();
             }
             drawSeries(series.pre, rows.map(row => row.pre));
             drawSeries(series.post, rows.map(row => row.post));
+            markLines.forEach((line, i) => {
+                const value = marks ? marks[i] : null;
+                line.setAttribute('visibility', value === null ? 'hidden' : 'visible');
+                if (value === null) return;
+                line.setAttribute('y1', y(value));
+                line.setAttribute('y2', y(value));
+            });
+            // Änderungen nur, wenn es vorher UND nachher gibt (beim Grundrauschen gibt es nur den Eingang)
+            const compare = rows.some(row => row.diff !== null);
+            changes.forEach(change => change.setAttribute('visibility', compare ? 'visible' : 'hidden'));
             rows.forEach((row, i) => { changes[i].textContent = formatChange(row.diff); });
         },
 

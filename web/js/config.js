@@ -103,6 +103,14 @@ export const NOISE_TEST = {
     restartBelowDb: 14     // spätere Durchgänge beginnen so weit unter dem ersten Ergebnis
 };
 
+// Grundrauschen am Eingang messen (Musik pausiert) -> Expander
+export const HISS_TEST = {
+    seconds: 5,
+    minSamples: 8,         // die Messwerte kommen alle 250 ms
+    maxDb: -45,            // lauter am Eingang heißt: Da läuft noch Musik
+    drawFromDb: -100       // tiefere Grenzen im Diagramm weglassen
+};
+
 // Einmessen mit dem Mikrofon
 export const CALIBRATION = {
     // Android-Kompatibilitätsrichtlinie (CDD): 90 dB SPL bei 1 kHz -> RMS 2500/32768 = -22,4 dBFS
@@ -132,16 +140,22 @@ export const FITTING = {
     lossIgnoredDb: 10,      // so viel Abweichung vom Normalen ist üblich
     strengths: { weak: 0.15, medium: 0.3, strong: 0.45 }, // Anteil des Hörverlusts als Zusatz-Boost
     maxBoostDb: 15,
-    // Kompressor: Verhältnis je nach Hörverlust (dB) im Band, unter dem ersten Wert bleibt er aus
+    // Kompressor aus der gemessenen Obergrenze ("laut, aber noch angenehm"):
+    loudAboveSpeechDb: 20,  // laute Stellen liegen so weit über normaler Sprache und sollen an der Obergrenze enden
+    maxRatio: 4,
+    assumedComfortSpl: 90,  // Obergrenze, wenn auch der lauteste Testton noch angenehm war (vorsichtig geschätzt)
+    // Ersatz, wenn die Obergrenze nicht gemessen wurde: Verhältnis je nach Hörverlust (dB) im Band
     ratios: [{ loss: 20, ratio: 1.5 }, { loss: 40, ratio: 2 }, { loss: 60, ratio: 2.5 }],
-    compBands: [             // je Kompressor-Band: zugehörige TEST_BANDS und Pegel normaler Sprache (dB SPL)
-        { bands: [0, 1], speechSpl: 62 },
-        { bands: [2], speechSpl: 54 },
-        { bands: [3], speechSpl: 49 },
-        { bands: [4, 5, 6], speechSpl: 45 }
+    // je Kompressor-Band: zugehörige TEST_BANDS, Testton für die Obergrenze, Pegel normaler Sprache (dB SPL)
+    compBands: [
+        { bands: [0, 1], testBand: 1, speechSpl: 62 },
+        { bands: [2], testBand: 2, speechSpl: 54 },
+        { bands: [3], testBand: 3, speechSpl: 49 },
+        { bands: [4, 5, 6], testBand: 4, speechSpl: 45 }
     ],
     compAboveSpeechDb: 5,    // Kompressor: ab so viel über normaler Sprache
-    expBelowSpeechDb: 25,    // Expander: erst so weit unter normaler Sprache ...
+    expAboveHissDb: 8,       // Expander: so weit über dem gemessenen Grundrauschen, aber höchstens ...
+    expBelowSpeechDb: 25,    // ... so weit unter normaler Sprache ...
     expBelowQuietDb: 10      // ... und unter den leisen Stellen, die der PreGain hörbar machen soll
 };
 

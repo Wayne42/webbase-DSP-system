@@ -3,6 +3,7 @@
 // -------------------------------------
 
 import { RTA_BAND_COUNT, RTA_RANGE, RTA_SILENCE_DB, RTA_SMOOTHING } from '../config.js';
+import { dbToPower, meanPowerDb } from './levels.js';
 
 const audible = value => value !== null && value > RTA_SILENCE_DB;
 
@@ -21,9 +22,16 @@ export function computeRows(pre, post, previous = null, muted = false) {
     });
 }
 
+// Mittel aus linkem und rechtem Kanal je Band (dBFS)
+export const combineChannels = (left, right) => left.map((value, i) => meanPowerDb([dbToPower(value), dbToPower(right[i])]));
+
+// Mittlere Leistung je Band über mehrere Messungen [[dBFS je Band], ...]
+export const averageBands = samples => samples[0].map((_, i) => meanPowerDb(samples.map(sample => dbToPower(sample[i]))));
+
 // Passender Bereich für die y-Achse: so eng wie möglich um die Werte, auf glatte Schritte gerundet
-export function fitRange(rows) {
-    const values = rows.flatMap(row => [row.pre, row.post]).filter(value => value !== null);
+export function fitRange(rows, marks = null) {
+    const levels = rows.flatMap(row => [row.pre, row.post]);
+    const values = [...levels, ...(marks || [])].filter(value => value !== null);
     if (values.length === 0) return null;
     let min = Math.min(...values) - RTA_RANGE.marginDb;
     let max = Math.max(...values) + RTA_RANGE.marginDb;
@@ -40,8 +48,8 @@ export function fitRange(rows) {
 export function createAutoRange() {
     let range = null; // erst mit den ersten Werten festlegen
     let tooWide = 0; // Messungen in Folge, für die ein engerer Bereich reichen würde
-    return rows => {
-        const wanted = fitRange(rows);
+    return (rows, marks = null) => {
+        const wanted = fitRange(rows, marks);
         if (!wanted) return range || RTA_RANGE.initial;
         if (!range) range = wanted;
         const fits = wanted.min >= range.min && wanted.max <= range.max;

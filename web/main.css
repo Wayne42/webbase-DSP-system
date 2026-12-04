@@ -1220,6 +1220,11 @@ input:checked + .slider:before {
 #sectionRta {
     position: relative; /* Bezug für den Tooltip */
     min-width: 0;       /* Grid-Element darf schmaler als Tabelle/Diagramm werden */
+}
+
+/* Farben der Live-Diagramme: Diagnose sowie Kalibrierung & Hörtest */
+#sectionRta,
+.fit-card {
     --rta-pre: #84b9f3;   /* vorher: helles Blau (gleicher Farbton, heller) */
     --rta-post: #1b64be;  /* nachher: dunkles Blau */
     --rta-grid: #e7e7e7;
@@ -1380,7 +1385,19 @@ input:checked + .slider:before {
     font-weight: 700;
 }
 
-#rtaChart text {
+.rta-chart .rta-mark {
+    stroke: #a15c07;
+    stroke-width: 2.5;
+    stroke-dasharray: 6 5;
+}
+
+.live-chart text {
+    font-size: 14px;
+}
+
+.fit-live-toggle {
+    margin-top: 8px;
+    color: var(--muted);
     font-size: 14px;
 }
 
@@ -1433,7 +1450,7 @@ input:checked + .slider:before {
 
     /* Diagramm wird skaliert -> Schrift in SVG-Einheiten größer, damit sie lesbar bleibt */
     .rta-chart text,
-    #rtaChart text {
+    .live-chart text {
         font-size: 20px;
     }
 }

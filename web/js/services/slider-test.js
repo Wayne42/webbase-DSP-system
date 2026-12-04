@@ -1,18 +1,17 @@
 // -------------------------------------
-// Ablauf "Hörtest, selbst einstellen": Der Ton eines Bands pulsiert, die Person stellt seine Lautstärke
-// so ein, dass sie ihn gerade noch hört. Kein DOM.
+// Ablauf "selbst einstellen": Der Ton eines Bands pulsiert, die Person stellt seine Lautstärke ein
+// (Hörtest: gerade noch hörbar; Obergrenze: laut, aber noch angenehm). Kein DOM.
 // -------------------------------------
 
 import { SLIDER_TEST, TEST_BANDS } from '../config.js';
-import { testRange } from '../logic/hearing-test.js';
 
-// bands: Indizes in TEST_BANDS in der gewünschten Reihenfolge
+// bands: Indizes in TEST_BANDS in der gewünschten Reihenfolge; getRange(band): { min, max, start } in dBFS
 // onBand({ band, number, level, min, max, touched, confirmed }): Anzeige auf dieses Band umstellen;
 //   confirmed = Menge der Bänder, die schon eingestellt sind
-export function createSliderTest({ api, bandOffsets, bands, onBand }) {
+export function createSliderTest({ api, bands, getRange, onBand }) {
     const values = new Map(bands.map(band => {
-        const { min, max } = testRange(bandOffsets[band]);
-        return [band, { min, max, level: min, touched: false, notHeard: false }]; // unhörbar anfangen
+        const { min, max, start } = getRange(band);
+        return [band, { min, max, level: start, touched: false, notHeard: false }];
     }));
     const confirmed = new Set();
     let current = bands[0];
@@ -50,7 +49,7 @@ export function createSliderTest({ api, bandOffsets, bands, onBand }) {
             update();
         },
 
-        // Einstellung übernehmen und zum nächsten offenen Band. notHeard: auch der lauteste Ton war nicht zu hören
+        // Einstellung übernehmen und zum nächsten offenen Band. notHeard: Regler am Anschlag, aber noch nicht am Ziel
         confirm(notHeard = false) {
             values.get(current).notHeard = notHeard;
             confirmed.add(current);

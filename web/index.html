@@ -280,7 +280,7 @@
                         <span><i class="rta-dot rta-dot-post"></i>nachher (Ausgang)</span>
                     </div>
                 </div>
-                <div class="rta-chart" id="rtaChart"></div>
+                <div class="rta-chart live-chart" id="rtaChart"></div>
                 <p id="rtaStatus" class="status"></p>
                 <p id="rtaFreqInfo" class="status"></p>
                 <button id="rtaFreeze" class="link-btn rta-freeze" aria-pressed="false">Anzeige anhalten</button>
@@ -315,8 +315,10 @@
             <ol class="fit-progress" id="fitProgress">
                 <li><button type="button" data-step="fitPrepare">Start</button></li>
                 <li><button type="button" data-step="fitNoise">Rauschen</button></li>
-                <li><button type="button" data-step="fitMeasure">Einmessen</button></li>
+                <li><button type="button" data-step="fitMeasure">Messen</button></li>
                 <li><button type="button" data-step="fitTest">Hörtest</button></li>
+                <li><button type="button" data-step="fitLoud">Laut</button></li>
+                <li><button type="button" data-step="fitHiss">Stille</button></li>
                 <li><button type="button" data-step="fitResult">Ergebnis</button></li>
             </ol>
 
@@ -325,7 +327,7 @@
                 <h2>Den Klang an dein Gehör anpassen</h2>
                 <p>Die App findet heraus, wie laut etwas sein muss, damit du es hörst, und macht einen kurzen Hörtest.
                     Daraus stellt sie alles ein und erklärt dir, warum.</p>
-                <p>Setz dich an deinen Hörplatz und sorge für Ruhe. Alles zusammen dauert etwa 7 Minuten.</p>
+                <p>Setz dich an deinen Hörplatz und sorge für Ruhe. Alles zusammen dauert etwa 9 Minuten.</p>
                 <button id="fitConnect" class="btn fit-main-btn">Mit dem DSP verbinden</button>
                 <button id="fitContinue" class="btn fit-main-btn" hidden>Dort weitermachen, wo du warst</button>
                 <div id="fitSingleSteps" hidden>
@@ -335,6 +337,8 @@
                         <button type="button" data-step="fitNoise" class="btn btn-secondary">Rauschen</button>
                         <button type="button" data-step="fitMeasure" class="btn btn-secondary">Einmessen</button>
                         <button type="button" data-step="fitTest" class="btn btn-secondary">Hörtest</button>
+                        <button type="button" data-step="fitLoud" class="btn btn-secondary">Laut</button>
+                        <button type="button" data-step="fitHiss" class="btn btn-secondary">Stille</button>
                         <button type="button" data-step="fitResult" class="btn btn-secondary">Ergebnis ansehen</button>
                     </div>
                     <h3>Oder alles neu</h3>
@@ -413,23 +417,58 @@
                 </div>
 
                 <!-- Modus "Selbst einstellen" -->
-                <div id="fitTestSliderArea" hidden>
-                    <div id="fitSliderBands" class="fit-bands"></div>
-                    <p id="fitSliderTitle" class="fit-slider-title" aria-live="polite"></p>
-                    <p>Schieb den Regler langsam nach rechts, bis du den Ton hörst. Dann wieder etwas zurück, bis du ihn
-                        <strong>gerade noch</strong> hörst.</p>
-                    <input type="range" id="fitLevel" class="fit-level" step="1" aria-label="Lautstärke des Tons">
-                    <div class="btn-row">
-                        <button type="button" id="fitSofter" class="btn btn-secondary">− leiser</button>
-                        <button type="button" id="fitLouder" class="btn btn-secondary">+ lauter</button>
-                    </div>
-                    <button type="button" id="fitSliderOk" class="btn fit-main-btn">Gerade noch hörbar</button>
-                    <button type="button" id="fitSliderNotHeard" class="btn btn-secondary" hidden>Ich höre auch so nichts</button>
-                </div>
+                <div id="fitTestSliderArea" hidden></div>
                 <button id="fitTestCancel" class="link-btn fit-link" hidden>Abbrechen</button>
             </section>
 
-            <!-- 5 Ergebnis -->
+            <!-- 5 Obergrenze: laut, aber noch angenehm -> Kompressor -->
+            <section id="fitLoud" class="fit-step" hidden>
+                <h2>Wie laut ist noch angenehm?</h2>
+                <div id="fitLoudIntro">
+                    <p>Jetzt geht es um laute Töne. Bei vier Tönen stellst du ein, was <strong>laut, aber noch angenehm</strong> ist.
+                        So laut dürfen laute Stellen später höchstens werden, mehr bremst der Kompressor.</p>
+                    <p>Es muss nicht unangenehm werden. Dauert etwa eine Minute.</p>
+                    <button id="fitLoudStart" class="btn fit-main-btn">Los geht’s</button>
+                    <button id="fitLoudSkip" class="link-btn fit-link">Überspringen (die App nimmt Faustwerte)</button>
+                </div>
+                <div id="fitLoudRun" hidden>
+                    <div id="fitLoudPanel"></div>
+                    <h3>Live aus dem DSP: Ausgangspegel in dBFS</h3>
+                    <div id="fitLoudChart" class="rta-chart live-chart"></div>
+                </div>
+                <button id="fitLoudCancel" class="link-btn fit-link" hidden>Abbrechen</button>
+            </section>
+
+            <!-- 6 Grundrauschen am Eingang -> Expander -->
+            <section id="fitHiss" class="fit-step" hidden>
+                <h2>Wie stark rauscht deine Anlage?</h2>
+                <p><strong>Pausiere die Musik</strong>, lass aber alles eingeschaltet und angeschlossen. Der DSP misst, welches
+                    Rauschen noch ankommt. Das darf der Expander später leiser machen.</p>
+                <h3>Live aus dem DSP: Eingangspegel in dBFS</h3>
+                <div id="fitHissChart" class="rta-chart live-chart"></div>
+                <p id="fitHissText" class="fit-bar-text" aria-live="polite"></p>
+                <button id="fitHissNext" class="btn fit-main-btn" hidden>Weiter</button>
+                <button id="fitHissStart" class="btn fit-main-btn">Rauschen messen</button>
+                <button id="fitHissSkip" class="link-btn fit-link">Überspringen (die App nimmt Faustwerte)</button>
+            </section>
+
+            <!-- Regler je Frequenz, benutzt im Hörtest und bei der Obergrenze (js/ui/slider-panel.js) -->
+            <template id="fitSliderTemplate">
+                <div>
+                    <div data-role="bands" class="fit-bands"></div>
+                    <p data-role="title" class="fit-slider-title" aria-live="polite"></p>
+                    <p data-role="hint"></p>
+                    <input type="range" data-role="level" class="fit-level" step="1" aria-label="Lautstärke des Tons">
+                    <div class="btn-row">
+                        <button type="button" data-role="softer" class="btn btn-secondary">− leiser</button>
+                        <button type="button" data-role="louder" class="btn btn-secondary">+ lauter</button>
+                    </div>
+                    <button type="button" data-role="ok" class="btn fit-main-btn"></button>
+                    <button type="button" data-role="atMax" class="btn btn-secondary" hidden></button>
+                </div>
+            </template>
+
+            <!-- 7 Ergebnis -->
             <section id="fitResult" class="fit-step" hidden>
                 <h2>Ergebnis</h2>
                 <p id="fitUnsure" class="fit-note" hidden>Deine Antworten waren nicht ganz eindeutig. Am besten den Hörtest
@@ -450,6 +489,16 @@
                         <button type="button" data-strength="strong">Stark</button>
                     </div>
                 </div>
+
+                <div id="fitLiveArea">
+                    <h3>Live aus dem DSP: Pegel in dBFS</h3>
+                    <div class="rta-legend">
+                        <span><i class="rta-dot rta-dot-pre"></i>vorher (Eingang)</span>
+                        <span><i class="rta-dot rta-dot-post"></i>nachher (Ausgang)</span>
+                    </div>
+                    <div id="fitLiveChart" class="rta-chart live-chart"></div>
+                </div>
+                <button id="fitLiveToggle" type="button" class="link-btn fit-live-toggle"></button>
 
                 <h3>So viel hebt der Equalizer an (dB je Frequenz in Hz)</h3>
                 <div id="fitChart" class="boost-chart"></div>
@@ -472,7 +521,7 @@
 
                 <button id="fitKeep" class="btn fit-main-btn">So lassen</button>
                 <button id="fitApply" class="btn btn-secondary">Noch einmal an den DSP senden</button>
-                <p class="hint">Einen Schritt wiederholen? Tippe oben auf „Rauschen“, „Einmessen“ oder „Hörtest“.</p>
+                <p class="hint">Einen Schritt wiederholen? Tippe oben auf seinen Namen.</p>
             </section>
 
             <p id="fitStatus" class="status fit-status" aria-live="polite"></p>
