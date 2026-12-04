@@ -24,6 +24,7 @@ import { initLimiter } from './ui/limiter.js';
 import { initMute, initSystem } from './ui/mute-and-system.js';
 import { initCompressor } from './ui/compressor.js';
 import { initDiagnosis } from './ui/diagnosis.js';
+import { initSignalGenerator } from './ui/signal-generator.js';
 import { initDiagBypass } from './ui/diag-bypass.js';
 import { initCollapsible } from './ui/collapsible.js';
 import { initNavigation } from './ui/navigation.js';
@@ -143,6 +144,7 @@ initMute(deps);
 initSystem(deps);
 initCompressor(deps);
 initDiagnosis(deps);
+initSignalGenerator();
 initDiagBypass({ ...deps, filterChips: filters.chips });
 initFitting(deps);
 initCollapsible(); // nach initFilters (Filter-Karten)

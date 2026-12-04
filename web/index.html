@@ -285,6 +285,58 @@
                 <p id="rtaFreqInfo" class="status"></p>
                 <button id="rtaFreeze" class="link-btn rta-freeze" aria-pressed="false">Anzeige anhalten</button>
 
+                <!-- Testsignale: spielt DIESES Gerät ab, gedacht für das Gerät am Eingang des ADAU (js/ui/signal-generator.js) -->
+                <details class="signal-area" id="signalArea">
+                    <summary><strong>Testsignale abspielen</strong>
+                        <span>Töne und Rauschen aus diesem Gerät, um die ganze Kette zu prüfen</span></summary>
+                    <p class="hint">Der Ton kommt aus <strong>diesem</strong> Gerät. Öffne die Seite deshalb auf dem Gerät, das am Eingang
+                        des ADAU angeschlossen ist: <a id="signalLink"></a> Bluetooth brauchst du dort nicht, steuern kannst du
+                        weiter vom Handy. Lautstärke am Gerät auf 100 %, den Verstärker vorher leise stellen.</p>
+
+                    <div id="signalList"></div>
+                    <template id="signalTemplate">
+                        <div class="signal-row">
+                            <div class="signal-head">
+                                <label class="switch" title="Signal an/aus">
+                                    <input type="checkbox" data-role="on" aria-label="Signal an">
+                                    <span class="slider"></span>
+                                </label>
+                                <select data-role="type" aria-label="Art des Signals"></select>
+                                <button type="button" data-role="remove" class="signal-remove" title="Signal entfernen" aria-label="Signal entfernen">×</button>
+                            </div>
+                            <div class="filter-row" data-role="freqRow">
+                                <span class="signal-label">Frequenz</span>
+                                <input type="range" data-role="freqSlider" min="0" step="1" aria-label="Frequenz">
+                                <div class="field field-unit">
+                                    <input type="text" data-role="freq" inputmode="decimal" aria-label="Frequenz, genauer Wert">
+                                    <span class="unit">Hz</span>
+                                </div>
+                            </div>
+                            <div class="filter-row">
+                                <span class="signal-label">Pegel</span>
+                                <input type="range" data-role="levelSlider" step="1" aria-label="Pegel">
+                                <div class="field field-unit">
+                                    <input type="text" data-role="level" inputmode="decimal" aria-label="Pegel, genauer Wert">
+                                    <span class="unit">dB</span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div class="signal-buttons">
+                        <button type="button" id="signalAddTone" class="toggle-btn">+ Ton</button>
+                        <button type="button" id="signalAddNoise" class="toggle-btn">+ Rauschen</button>
+                        <button type="button" id="signalAllBands" class="toggle-btn" title="Ersetzt die Liste durch je einen Ton pro Band der Diagnose">Alle 7 Bänder als Ton</button>
+                        <span class="rta-channel" role="group" aria-label="Kanal der Testsignale">
+                            <button type="button" class="toggle-btn active" data-signal-channel="LR" aria-pressed="true">L+R</button>
+                            <button type="button" class="toggle-btn" data-signal-channel="L" aria-pressed="false">L</button>
+                            <button type="button" class="toggle-btn" data-signal-channel="R" aria-pressed="false">R</button>
+                        </span>
+                    </div>
+                    <p id="signalStatus" class="status"></p>
+                    <button type="button" id="signalStopAll" class="btn signal-stop">Alle ausschalten</button>
+                </details>
+
                 <div class="rta-bypass">
                     <span class="rta-bypass-label">Zum Vergleich umgehen
                         <small>(vorübergehend, wird nicht gespeichert)</small></span>

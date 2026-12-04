@@ -1242,6 +1242,110 @@ input:checked + .slider:before {
     border-color: var(--text);
 }
 
+/* Testsignale aus diesem Gerät */
+.signal-area {
+    margin-bottom: 16px;
+    scroll-margin-top: calc(var(--header-h) + 12px);
+    padding: 10px 12px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+}
+
+.signal-area summary {
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.signal-area summary span {
+    color: var(--muted);
+}
+
+.signal-area .hint {
+    margin: 10px 0 12px;
+}
+
+.signal-area .hint a {
+    color: var(--accent);
+    word-break: break-all;
+}
+
+#signalList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+}
+
+.signal-row {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.signal-row.is-on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.signal-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 36px;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.signal-head .switch {
+    margin: 0;
+}
+
+.signal-head .switch input:checked + .slider {
+    background-color: var(--accent);
+}
+
+.signal-remove {
+    height: 36px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.signal-remove:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.signal-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.signal-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.signal-buttons .toggle-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.signal-stop {
+    width: 100%;
+    background: var(--danger);
+}
+
+.signal-stop:hover:not(:disabled) {
+    background: #b93a3a;
+}
+
 /* Diagnose-Bypass: Knöpfe zum vorübergehenden Umgehen */
 .rta-bypass {
     margin-bottom: 12px;

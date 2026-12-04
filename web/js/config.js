@@ -159,6 +159,17 @@ export const FITTING = {
     expBelowQuietDb: 10      // ... und unter den leisen Stellen, die der PreGain hörbar machen soll
 };
 
+// Testsignale aus dem Browser (Diagnose), für das Gerät am Eingang des ADAU. Pegel in dBFS (RMS)
+export const GENERATOR = {
+    levelMinDb: -80,
+    levelMaxDb: -10,
+    levelStartDb: -30,
+    maxSignals: 12,
+    bandQ: 4,              // Rauschen um eine Frequenz: 2 Bandpässe, ca. 1/4 Oktave (wie im Hörtest)
+    noiseSeconds: 10,      // Länge der Rausch-Schleife
+    fadeSeconds: 0.03
+};
+
 // Bluetooth. Firmware: include/BleHandler.h
 export const BLE = {
     deviceName: 'DSP-Hoergeraet',
