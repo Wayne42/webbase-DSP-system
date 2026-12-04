@@ -2,12 +2,13 @@
 // Strategie "Netz zuerst": online gibt es immer die neueste Version, offline die zuletzt geladene.
 // Neue Dateien der Weboberfläche hier eintragen, damit sie offline verfügbar sind.
 
-const CACHE = 'dsp-hoergeraet-v10'; // erhöhen, wenn sich die Dateiliste ändert
+const CACHE = 'dsp-hoergeraet-v11'; // erhöhen, wenn sich die Dateiliste ändert
 const FILES = [
     './',
     'index.html',
     'main.css',
     'js/config.js',
+    'js/logic/benefit.js',
     'js/logic/calibration.js',
     'js/logic/compressor.js',
     'js/logic/eq-design.js',
@@ -32,6 +33,7 @@ const FILES = [
     'js/logic/slider-scale.js',
     'js/state/preferences.js',
     'js/state/store.js',
+    'js/ui/calibration-table.js',
     'js/ui/charts/boost-chart.js',
     'js/ui/charts/compressor-chart.js',
     'js/ui/charts/live-levels.js',

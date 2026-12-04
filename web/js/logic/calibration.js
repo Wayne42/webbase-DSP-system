@@ -5,8 +5,41 @@
 //   je Band:    dB SPL = Pegel des Rauschbands (dBFS) + Versatz des Bands
 // -------------------------------------
 
-import { CALIBRATION } from '../config.js';
+import { CALIBRATION, TEST_BANDS } from '../config.js';
 import { clamp } from './numbers.js';
+
+// Messtabelle: { level, mic, micOffset, bandLevels, bandMics }
+//   level / bandLevels: Ausgangspegel im DSP (gesamt L+R / je Band wie in der Diagnose) in dBFS
+//   mic / bandMics:     dabei am Mikrofon in dBFS; dB SPL = Mikrofon + micOffset
+
+// Kalibrierung vom ESP32 ({ valid, offset, level, ... }) -> { valid, offset, table }
+export function normalizeCalibration(raw) {
+    if (!raw || !raw.valid) return { valid: false, offset: 0, table: null };
+    const isBands = values => Array.isArray(values) && values.length === TEST_BANDS.length;
+    const { level, mic, micOffset, bandLevels, bandMics } = raw;
+    return {
+        valid: true,
+        offset: Number(raw.offset) || 0,
+        table: isBands(bandLevels) && isBands(bandMics) ? { level, mic, micOffset, bandLevels, bandMics } : null
+    };
+}
+
+// Versatz je Band: dB SPL am Hörplatz = Pegel der Diagnose in dBFS + Versatz; null ohne Messtabelle
+export function bandOffsets(calibration) {
+    const { table } = calibration;
+    return table && table.bandLevels.map((level, i) => table.bandMics[i] + table.micOffset - level);
+}
+
+// Zeilen für die Anzeige: erst die Bänder, dann gesamt. Während der Messung fehlende Werte sind undefined.
+export function calibrationRows({ level, mic, micOffset, bandLevels, bandMics }, hearing = null) {
+    const row = (freq, dsp, microphone, threshold) => ({
+        freq, level: dsp, mic: microphone, spl: microphone + micOffset, offset: microphone + micOffset - dsp, threshold
+    });
+    return [
+        ...TEST_BANDS.map(({ freq }, i) => row(freq, bandLevels[i], bandMics[i], hearing ? hearing[i] : undefined)),
+        row(null, level, mic)
+    ];
+}
 
 // Pegel, mit dem das Rauschen am Hörplatz etwa targetSpl erreicht (aus der leisen Probe)
 export const measurementLevel = (probeDb, probeSpl, maxDb) =>

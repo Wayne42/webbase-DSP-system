@@ -124,6 +124,7 @@ export const CALIBRATION = {
     settleMs: 700,         // Ein-/Ausblenden, Nachhall und Bluetooth abwarten
     noiseSeconds: 4,
     bandSeconds: 2,
+    maxMeterDiffDb: 6,     // so weit dürfen Bandpegel und Ausgangspegel des DSP beim selben Ton auseinanderliegen
     minDistanceDb: 8,      // Messton soll so weit über dem Raumgeräusch liegen
     minDspLevelDb: -70,    // darunter kommt am DSP-Ausgang nichts an
     minMicLevelDb: -100,   // darunter liefert das Mikrofon praktisch nichts
@@ -157,6 +158,13 @@ export const FITTING = {
     expAboveHissDb: 8,       // Expander: so weit über dem gemessenen Grundrauschen, aber höchstens ...
     expBelowSpeechDb: 25,    // ... so weit unter normaler Sprache ...
     expBelowQuietDb: 10      // ... und unter den leisen Stellen, die der PreGain hörbar machen soll
+};
+
+// Nutzen der Hörhilfe in der Diagnose (logic/benefit.js)
+export const BENEFIT = {
+    importance: [0.06, 0.17, 0.24, 0.26, 0.15, 0.08, 0.04], // Bedeutung der TEST_BANDS für Sprache (nach ANSI S3.5)
+    maxChangeDb: 50,
+    smoothing: 0.05        // Anteil der neuen Messung (alle 250 ms), also über etwa 5 s gemittelt
 };
 
 // Testsignale aus dem Browser (Diagnose), für das Gerät am Eingang des ADAU. Pegel in dBFS (RMS)

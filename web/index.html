@@ -268,13 +268,20 @@
             <div class="card" id="sectionRta" data-collapsible>
                 <div class="card-head">
                     <h2>Diagnose: Pegel pro Band</h2>
-                    <div class="rta-channel" role="group" aria-label="Kanal">
+                    <div class="rta-channel" id="rtaChannels" role="group" aria-label="Kanal">
                         <button class="toggle-btn active" data-channel="L" aria-pressed="true">L</button>
                         <button class="toggle-btn" data-channel="R" aria-pressed="false">R</button>
                     </div>
                 </div>
+                <div class="rta-units">
+                    <div class="rta-channel" role="group" aria-label="Einheit">
+                        <button class="toggle-btn" data-unit="dbfs" aria-pressed="true">dBFS (digital)</button>
+                        <button class="toggle-btn" data-unit="spl" aria-pressed="false">dB am Hörplatz</button>
+                    </div>
+                    <span id="rtaUnitMissing" class="hint">Für „dB am Hörplatz“ zuerst unter „Kalibrierung &amp; Hörtest“ einmessen.</span>
+                </div>
                 <div class="rta-panel-head">
-                    <p class="hint">Pegel in dBFS, unten je Band die Änderung in dB.</p>
+                    <p class="hint" id="rtaHint"></p>
                     <div class="rta-legend">
                         <span><i class="rta-dot rta-dot-pre"></i>vorher (Eingang)</span>
                         <span><i class="rta-dot rta-dot-post"></i>nachher (Ausgang)</span>
@@ -283,6 +290,20 @@
                 <div class="rta-chart live-chart" id="rtaChart"></div>
                 <p id="rtaStatus" class="status"></p>
                 <p id="rtaFreqInfo" class="status"></p>
+                <!-- Nutzen der Hörhilfe, nur bei "dB am Hörplatz" (Rechnung: js/logic/benefit.js) -->
+                <div id="benefitArea" class="benefit" hidden>
+                    <h3>Was bringt die Hörhilfe gerade?</h3>
+                    <p id="benefitMissing" class="hint">Dafür fehlt noch der Hörtest (oder er stammt aus einer älteren Version: unter
+                        „Kalibrierung &amp; Hörtest“ → „Ergebnis“ auf „Noch einmal an den DSP senden“ tippen).</p>
+                    <div id="benefitValues">
+                        <dl class="benefit-stats">
+                            <div><dd id="benefitWithout">–</dd><dt>hörbar ohne Hörhilfe</dt></div>
+                            <div><dd id="benefitWith">–</dd><dt>hörbar mit Hörhilfe</dt></div>
+                            <div><dd id="benefitSaved">–</dd><dt id="benefitSavedLabel">leiser stellen möglich</dt></div>
+                        </dl>
+                        <p id="benefitText" class="hint"></p>
+                    </div>
+                </div>
                 <button id="rtaFreeze" class="link-btn rta-freeze" aria-pressed="false">Anzeige anhalten</button>
 
                 <!-- Testsignale: spielt DIESES Gerät ab, gedacht für das Gerät am Eingang des ADAU (js/ui/signal-generator.js) -->
@@ -350,6 +371,12 @@
                         <button class="toggle-btn" id="bypassNone">Alles aktiv</button>
                     </div>
                     <p id="rtaBypassStatus" class="status"></p>
+                </div>
+                <div id="calTableArea" class="cal-area" hidden>
+                    <h3>Messtabelle vom Einmessen</h3>
+                    <p class="hint">Hörplatz = Mikrofon + Korrektur des Mikrofons. Versatz = Hörplatz − DSP, damit rechnet „dB am Hörplatz“.
+                        Gilt, solange Verstärker und Hörplatz gleich bleiben. Genauigkeit etwa ±5 dB.</p>
+                    <div id="calTable" class="cal-table-wrap"></div>
                 </div>
                 <div class="rta-tooltip" id="rtaTooltip" hidden></div>
             </div>
@@ -434,8 +461,9 @@
                     Bitte nicht sprechen. Die Musik ist solange stumm.</p>
                 <div class="fit-bar"><div id="fitMeasureBar"></div></div>
                 <p id="fitMeasureText" class="fit-bar-text" aria-live="polite"></p>
+                <div id="fitMeasureTable" class="cal-table-wrap" hidden></div>
+                <button id="fitMeasureNext" class="btn fit-main-btn" hidden>Weiter</button>
                 <button id="fitMeasureStart" class="btn fit-main-btn">Einmessen</button>
-                <button id="fitMeasureNext" class="btn btn-secondary" hidden>Trotzdem weiter</button>
             </section>
 
             <!-- 4 Hörtest -->
@@ -578,6 +606,13 @@
 
             <p id="fitStatus" class="status fit-status" aria-live="polite"></p>
             <button id="fitDiscard" class="link-btn fit-link" hidden>Einstellungen von vorher zurückholen</button>
+
+            <!-- Debug: auf jedem Schritt erreichbar -->
+            <div class="fit-debug">
+                <button id="fitResetSignals" type="button" class="btn btn-secondary">Testkanäle stummschalten und Testfilter zurücksetzen</button>
+                <p class="hint">Zur Fehlersuche: schaltet alle Testtöne im ADAU aus, mutet die Testkanäle L und R und stellt den Testfilter
+                    auf neutral. Die Musik läuft weiter, deine Einstellungen und Messwerte bleiben.</p>
+            </div>
         </div>
     </main>
 

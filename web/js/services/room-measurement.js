@@ -5,13 +5,16 @@
 
 import { CALIBRATION, HEARING_TEST, TEST_BANDS } from '../config.js';
 import { checkMeasurement, measurementLevel } from '../logic/calibration.js';
+import { dbToPower, meanPowerDb } from '../logic/levels.js';
 import { formatFreq } from '../logic/numbers.js';
+import { averageBands, combineChannels } from '../logic/rta.js';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // onProgress(Anteil 0...1, Text); isCancelled(): true bricht ab.
-// Liefert { offset, bandOffsets, ambientSpl, warnings } oder null bei Abbruch. Fehler als Exception mit Text.
-export async function measureRoom({ api, mic, micOffset, measureOutputLevel, onProgress, isCancelled }) {
+// onTable(Tabelle): nach jedem Messwert, siehe logic/calibration.js; watchMeter: Messwerte abonnieren -> Stopp-Funktion
+// Liefert { offset, bandOffsets, ambientSpl, table, warnings } oder null bei Abbruch. Fehler als Exception mit Text.
+export async function measureRoom({ api, mic, micOffset, measureOutputLevel, watchMeter, onProgress, onTable, isCancelled }) {
     const steps = 3 + TEST_BANDS.length;
     let step = 0;
     const progress = text => onProgress(step++ / steps, text);
@@ -19,6 +22,12 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, onP
         await api.startTestSignal({ ...signal, durationMs: CALIBRATION.settleMs + seconds * 1000 + 1500, hold: true });
         await sleep(CALIBRATION.settleMs);
     };
+
+    // Bandpegel und Gesamtpegel des DSP während eines Tons mitschreiben
+    let recording = null;
+    const stopWatching = watchMeter(({ Left, Right, Rta }) => {
+        if (recording) recording.push({ bands: combineChannels(Rta.postL, Rta.postR), total: meanPowerDb([Left, Right].map(dbToPower)) });
+    });
 
     try {
         progress('Bitte kurz ganz still sein …');
@@ -47,7 +56,11 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, onP
             throw new Error('Das Rauschen kommt zu leise an. Bitte den Verstärker lauter stellen oder für Ruhe im Raum sorgen.');
         }
 
+        const table = { level: dspDb, mic: total.db, micOffset, bandLevels: [], bandMics: [] };
+        onTable(table);
+
         // Jedes Band einzeln, mit dem Pegel, der insgesamt etwa targetSpl ergab
+        const meterDiffs = []; // Bandpegel - Ausgangspegel: müssen bei einem schmalen Ton etwa gleich sein
         const bandOffsets = [];
         const noisyBands = [];
         let clipped = total.peak > 0.98;
@@ -56,20 +69,32 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, onP
             progress(`Ton ${i + 1} von ${TEST_BANDS.length} (${formatFreq(freq)}) …`);
             const level = Math.min(noiseLevel, HEARING_TEST.levelMaxDb);
             await play({ type: 'band', freq, level }, CALIBRATION.bandSeconds);
+            recording = [];
             const result = await mic.measure(CALIBRATION.bandSeconds);
+            const samples = recording;
+            recording = null;
             if (isCancelled()) return null;
+            if (samples.length === 0) throw new Error('Der ESP32 hat keine Messwerte geschickt. Bitte noch einmal versuchen.');
+            table.bandLevels[i] = averageBands(samples.map(sample => sample.bands))[i];
+            table.bandMics[i] = result.bands[i];
+            meterDiffs.push(table.bandLevels[i] - meanPowerDb(samples.map(sample => dbToPower(sample.total))));
+            onTable(table);
             if (!(result.bands[i] - ambient.bands[i] >= CALIBRATION.minDistanceDb)) noisyBands.push(formatFreq(freq));
             clipped = clipped || result.peak > 0.98;
             bandOffsets.push(result.bands[i] + micOffset - level);
         }
-        if (!bandOffsets.every(Number.isFinite)) throw new Error('Das Mikrofon hat nicht alle Töne erfasst. Bitte noch einmal messen.');
+        if (![...bandOffsets, ...table.bandLevels].every(Number.isFinite)) throw new Error('Das Mikrofon hat nicht alle Töne erfasst. Bitte noch einmal messen.');
         onProgress(1, 'Fertig');
 
         const warnings = [];
         if (clipped) warnings.push('Das Mikrofon war übersteuert. Besser etwas weiter weg halten und wiederholen.');
         if (noisyBands.length) warnings.push(`Bei ${noisyBands.join(', ')} hat das Raumgeräusch gestört, dort ist die Messung ungenau.`);
-        return { offset, bandOffsets, ambientSpl: ambient.bands.map(db => db + micOffset), warnings };
+        if (meterDiffs.some(diff => Math.abs(diff) > CALIBRATION.maxMeterDiffDb)) {
+            warnings.push('Die Bandpegel der Diagnose passen nicht zum Ausgangspegel des DSP. Die dB-Werte in der Diagnose sind dann falsch.');
+        }
+        return { offset, bandOffsets, table, ambientSpl: ambient.bands.map(db => db + micOffset), warnings };
     } finally {
+        stopWatching();
         await api.stopTestSignal().catch(() => {}); // Verbindung weg: der ESP32 schaltet selbst ab
     }
 }

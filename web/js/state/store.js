@@ -6,7 +6,8 @@
 //   connection   { state: 'ok' | 'error' | 'pending', text, clickable }  Bluetooth-Verbindung
 //   settings     gespeicherte Einstellungen vom ESP32 (Befehl /settings) oder null
 //   loadError    Text, wenn die Einstellungen nicht geladen werden konnten
-//   calibration  { valid, offset }  dB SPL = dBFS + offset
+//   calibration  { valid, offset, table }  dB SPL = dBFS + offset; table: Messtabelle oder null (logic/calibration.js)
+//   hearing      Hörschwelle je Band in dB SPL oder null
 //   diagBypass   { pre, eq, comp, exp, limiter }  vorübergehend umgangen
 //   rtaFreqs     Bandfrequenzen der Diagnose vom ESP32 (oder null)
 //   liveMeter    Live-Messwerte eingeschaltet?

@@ -174,6 +174,48 @@ void testSignalReset()
     setState(State::Idle);
 }
 
+const char *testSignalResetAndCheck()
+{
+    testSignalReset();
+    writeBandFilter(0.0f); // neutral
+    writeValue(DSPAddresses::Test_Pink_OutputGain, dBToFloat(PINK_OUTPUT_DB));
+    delay(5); // der DSP übernimmt Safeload-Werte erst mit dem nächsten Sample
+
+    const struct
+    {
+        const char *name;
+        uint16_t address;
+        float expected;
+    } checks[] = {
+        {"Test_Gain", DSPAddresses::Test_Gain, 0.0f},
+        {"Test_Mute_L", DSPAddresses::Test_Mute_L, 0.0f},
+        {"Test_Mute_R", DSPAddresses::Test_Mute_R, 0.0f},
+        {"Test_Sinus", DSPAddresses::Test_Sine_Gain, 0.0f},
+        {"Test_White_Noise", DSPAddresses::Test_Noise_Enable, 0.0f},
+        {"Pink Flt1", DSPAddresses::Test_Pink_OutputGain, dBToFloat(PINK_OUTPUT_DB)},
+    };
+    const char *wrong = nullptr;
+    for (const auto &check : checks)
+    {
+        const float value = dspReadRegister(check.address);
+        const bool same = fabsf(value - check.expected) < 0.001f;
+        Serial.printf("[Testsignal] %s (Adresse %u): %.4f, erwartet %.4f%s\n", check.name, check.address, value, check.expected, same ? "" : "  <- FALSCH");
+        if (!same && wrong == nullptr)
+            wrong = check.name;
+    }
+    for (uint8_t i = 0; i < 10; i++) // 2 Filter x (B2, B1, B0, A2, A1), neutral: nur B0 = 1
+    {
+        const float value = dspReadRegister(DSPAddresses::Test_Band + i);
+        if (!(fabsf(value - (i % 5 == 2 ? 1.0f : 0.0f)) < 0.001f))
+        {
+            Serial.printf("[Testsignal] Test_Band (Adresse %u): %.4f  <- FALSCH\n", DSPAddresses::Test_Band + i, value);
+            if (wrong == nullptr)
+                wrong = "Test_Band";
+        }
+    }
+    return wrong;
+}
+
 void testSignalLoop()
 {
     const uint32_t elapsed = millis() - stateSinceMs;

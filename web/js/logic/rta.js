@@ -9,10 +9,10 @@ const audible = value => value !== null && value > RTA_SILENCE_DB;
 
 // Messwerte eines Kanals -> Zeilen { pre, post, diff } pro Band, über die Zeit geglättet.
 // previous: Zeilen der letzten Messung oder null; muted: Ausgang stumm. Stille = null.
-export function computeRows(pre, post, previous = null, muted = false) {
+export function computeRows(pre, post, previous = null, muted = false, smoothing = RTA_SMOOTHING) {
     const smooth = (value, last) => {
         if (!Number.isFinite(value) || !audible(value)) return null;
-        return last === null || last === undefined ? value : last + (value - last) * RTA_SMOOTHING;
+        return last === null || last === undefined ? value : last + (value - last) * smoothing;
     };
     return Array.from({ length: RTA_BAND_COUNT }, (_, i) => {
         const last = previous ? previous[i] : {};

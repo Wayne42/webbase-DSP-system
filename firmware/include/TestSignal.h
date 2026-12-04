@@ -58,6 +58,9 @@ void testSignalStart(const TestSignal &signal); // läuft schon dasselbe Signal:
 void testSignalSilence(uint32_t durationMs);    // Stille: Musik stumm, kein Ton (z. B. Raumgeräusch messen)
 void testSignalStop();                          // weich ausblenden, danach Musik wieder an
 void testSignalReset();                         // sofort alles aus (nach dem Start des ESP32)
+// Debug: alles aus, beide Testkanäle stumm, Test_Band neutral; liest die Werte danach aus dem DSP zurück.
+// Liefert nullptr, wenn alles stimmt, sonst den Namen des ersten Blocks mit falschem Wert.
+const char *testSignalResetAndCheck();
 void testSignalLoop();
 
 #endif

@@ -190,27 +190,67 @@ static ApiResult apiGetSettings()
     return result;
 }
 
+// "-30.1,-28.5,..." -> genau count Zahlen im erlaubten Bereich
+static bool parseNumbers(const String &text, float *values, size_t count, float min, float max)
+{
+    const char *p = text.c_str();
+    for (size_t i = 0; i < count; i++)
+    {
+        char *end = nullptr;
+        values[i] = strtof(p, &end);
+        if (end == p || !(values[i] >= min && values[i] <= max))
+            return false;
+        if (*end != (i + 1 < count ? ',' : '\0'))
+            return false;
+        p = end + 1;
+    }
+    return true;
+}
+
 // valid (0/1), offset (dB): Kalibrierung aus der Mikrofon-Messung speichern bzw. löschen (valid = 0).
 // dB SPL am Hörplatz = Ausgangspegel in dBFS + offset
+// Optional die Messtabelle: level, mic, micOffset und je Band bandLevels, bandMics (Zahlen mit Komma getrennt)
 static ApiResult apiCalibration(const ApiArgs &args)
 {
     if (!args.has("valid"))
         return badRequest("Argument valid fehlt");
-    const bool valid = args.get("valid").toInt() == 1;
-    float offset = 0.0f;
-    if (valid)
+    GlobalData::Calibration cal;
+    cal.valid = args.get("valid").toInt() == 1;
+    if (cal.valid)
     {
         if (!args.has("offset"))
             return badRequest("Argument offset fehlt");
-        offset = args.get("offset").toFloat();
-        if (isnan(offset) || offset < 20.0f || offset > 200.0f)
+        cal.offsetDb = args.get("offset").toFloat();
+        if (isnan(cal.offsetDb) || cal.offsetDb < 20.0f || cal.offsetDb > 200.0f)
             return badRequest("Versatz unplausibel (erwartet 20 … 200 dB)");
+        if (args.has("bandLevels"))
+        {
+            if (!parseNumbers(args.get("level"), &cal.levelDb, 1, -150, 20) ||
+                !parseNumbers(args.get("mic"), &cal.micDb, 1, -150, 20) ||
+                !parseNumbers(args.get("micOffset"), &cal.micOffsetDb, 1, 0, 200) ||
+                !parseNumbers(args.get("bandLevels"), cal.bandLevelsDb, NUM_RTA_BANDS, -150, 20) ||
+                !parseNumbers(args.get("bandMics"), cal.bandMicsDb, NUM_RTA_BANDS, -150, 20))
+                return badRequest("Messtabelle ungültig");
+            cal.hasTable = true;
+        }
     }
-    globalData->setCalibration(valid, offset);
+    globalData->setCalibration(cal);
     settingsMarkChanged();
-    if (!valid)
+    if (!cal.valid)
         return ok("Kalibrierung gelöscht");
-    return ok("Kalibrierung gespeichert: 0 dBFS = " + String(offset, 1) + " dB SPL");
+    return ok("Kalibrierung gespeichert: 0 dBFS = " + String(cal.offsetDb, 1) + " dB SPL");
+}
+
+// thresholds: Hörschwelle je Band der Diagnose in dB SPL (Zahlen mit Komma getrennt), nur für die Anzeige
+static ApiResult apiHearing(const ApiArgs &args)
+{
+    GlobalData::Hearing hearing;
+    hearing.valid = parseNumbers(args.get("thresholds"), hearing.thresholdsSpl, NUM_RTA_BANDS, -50, 200);
+    if (!hearing.valid)
+        return badRequest("thresholds ungültig");
+    globalData->setHearing(hearing);
+    settingsMarkChanged();
+    return ok("Hörschwellen gespeichert");
 }
 
 // eq, comp, exp, limiter und optional pre (0/1): Komponenten vorübergehend umgehen. Wird NICHT gespeichert.
@@ -270,6 +310,7 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
 
 // Testton aus dem DSP. Wird NICHT gespeichert und endet spätestens nach duration.
 //   type = "off"
+//   type = "reset": Debug, alle Testkanäle stumm und Testfilter neutral, mit Kontrolle im DSP
 //   type = "silence": Musik stumm, kein Ton; duration (ms)
 //   type = "sine" | "noise" | "band": level (dBFS), channel = "L" | "R" | "LR", duration (ms),
 //          freq (Hz, nicht bei noise), hold = 1: Musik danach stumm lassen (nächster Ton folgt)
@@ -280,6 +321,14 @@ static ApiResult apiTestSignal(const ApiArgs &args)
     {
         testSignalStop();
         return ok("Testton aus");
+    }
+
+    if (type == "reset")
+    {
+        const char *wrong = testSignalResetAndCheck();
+        if (wrong != nullptr)
+            return {500, String("Fehler: ") + wrong + " hat im DSP nicht den erwarteten Wert. Passen Firmware und DSP-Programm zusammen?", false};
+        return ok("Testkanäle L und R stumm, Testtöne aus, Testfilter neutral (im DSP nachgelesen)");
     }
 
     TestSignal signal;
@@ -301,7 +350,7 @@ static ApiResult apiTestSignal(const ApiArgs &args)
     else if (type == "band")
         signal.type = TestSignalType::Band;
     else
-        return badRequest("type muss off, silence, sine, noise oder band sein");
+        return badRequest("type muss off, reset, silence, sine, noise oder band sein");
 
     if (!(args.has("level") && args.has("channel")))
         return badRequest("Argument level oder channel fehlt");
@@ -360,6 +409,8 @@ ApiResult apiHandle(const String &path, const ApiArgs &args)
     }
     if (path == "/calibration")
         return apiCalibration(args);
+    if (path == "/hearing")
+        return apiHearing(args);
     if (path == "/diagBypass")
         return apiDiagBypass(args);
     if (path == "/testSignal")

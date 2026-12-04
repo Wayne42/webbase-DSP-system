@@ -458,17 +458,31 @@ public:
     {
         bool valid = false;   // false = noch nicht kalibriert
         float offsetDb = 0.0f;
+
+        // Messtabelle: was der DSP ausgab und was das Mikrofon dabei maß (dB SPL = Mikrofon dBFS + micOffsetDb)
+        bool hasTable = false;
+        float levelDb = 0.0f; // Ausgangspegel L+R beim rosa Rauschen in dBFS
+        float micDb = 0.0f;   // dabei am Mikrofon in dBFS
+        float micOffsetDb = 0.0f;
+        float bandLevelsDb[NUM_RTA_BANDS] = {}; // je Band: Pegel der Diagnose "nachher" (Mittel aus L und R) in dBFS
+        float bandMicsDb[NUM_RTA_BANDS] = {};   // je Band: Mikrofon in dBFS
     };
     const Calibration &getCalibration() const { return calibration; }
-    void setCalibration(bool valid, float offsetDb)
+    void setCalibration(const Calibration &value) { calibration = value; }
+
+    // Hörschwelle je Band der Diagnose in dB SPL (aus dem Hörtest, nur für die Anzeige)
+    struct Hearing
     {
-        calibration.valid = valid;
-        calibration.offsetDb = offsetDb;
-    }
+        bool valid = false;
+        float thresholdsSpl[NUM_RTA_BANDS] = {};
+    };
+    const Hearing &getHearing() const { return hearing; }
+    void setHearing(const Hearing &value) { hearing = value; }
 
 private:
     bool eqDiagBypass = false;
     Calibration calibration;
+    Hearing hearing;
     GlobalData(); // Konstruktor privat
 
     // Instanzen der verschachtelten Klassen

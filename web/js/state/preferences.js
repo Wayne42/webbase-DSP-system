@@ -8,6 +8,7 @@ export const PREF_KEYS = {
     collapsed: 'dsp.collapsed',                    // eingeklappte Karten: [id, ...]
     liveMeter: 'dsp.liveMeter',                    // Live-Messwerte an/aus
     rtaChannel: 'dsp.rtaChannel',                  // Diagnose: Kanal 'L' / 'R'
+    rtaUnit: 'dsp.rtaUnit',                        // Diagnose: 'dbfs' / 'spl'
     testSignals: 'dsp.testSignals',                // Diagnose: Testsignale [{ type, freq, level }]
     micOffset: 'dsp.calMicOffset',                 // Mikrofon-Korrektur dieses Geräts (dB)
     fittingRoom: 'dsp.fittingRoom',                // Einmessen: { offset, bandOffsets, ambientSpl }

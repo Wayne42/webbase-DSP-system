@@ -24,6 +24,21 @@ static bool saveRequested = false;
 static uint32_t lastChangeMs = 0;
 static bool bootApplyDone = false;
 
+// Zahlenreihe <-> JSON, eine Nachkommastelle reicht
+static void addNumbers(JsonArray array, const float *values, size_t count)
+{
+    for (size_t i = 0; i < count; i++)
+        array.add(serialized(String(values[i], 1)));
+}
+static bool readNumbers(JsonArrayConst array, float *values, size_t count)
+{
+    if (array.size() != count)
+        return false;
+    for (size_t i = 0; i < count; i++)
+        values[i] = array[i].as<float>();
+    return true;
+}
+
 // -------------------------------------
 // GlobalData -> JSON
 // -------------------------------------
@@ -70,6 +85,19 @@ void settingsToJson(JsonDocument &doc)
     JsonObject calibration = doc["calibration"].to<JsonObject>();
     calibration["valid"] = cal.valid;
     calibration["offset"] = cal.offsetDb; // dB SPL = Ausgangspegel dBFS + offset
+    if (cal.valid && cal.hasTable)
+    {
+        calibration["level"] = serialized(String(cal.levelDb, 1));
+        calibration["mic"] = serialized(String(cal.micDb, 1));
+        calibration["micOffset"] = serialized(String(cal.micOffsetDb, 1));
+        addNumbers(calibration["bandLevels"].to<JsonArray>(), cal.bandLevelsDb, NUM_RTA_BANDS);
+        addNumbers(calibration["bandMics"].to<JsonArray>(), cal.bandMicsDb, NUM_RTA_BANDS);
+    }
+
+    if (globalData->getHearing().valid)
+    {
+        addNumbers(doc["hearing"].to<JsonArray>(), globalData->getHearing().thresholdsSpl, NUM_RTA_BANDS);
+    }
 }
 
 // -------------------------------------
@@ -124,8 +152,20 @@ static void settingsFromJson(const JsonDocument &doc)
     JsonObjectConst calibration = doc["calibration"];
     if (!calibration.isNull())
     {
-        globalData->setCalibration(calibration["valid"] | false, calibration["offset"] | 0.0f);
+        GlobalData::Calibration cal;
+        cal.valid = calibration["valid"] | false;
+        cal.offsetDb = calibration["offset"] | 0.0f;
+        cal.levelDb = calibration["level"] | 0.0f;
+        cal.micDb = calibration["mic"] | 0.0f;
+        cal.micOffsetDb = calibration["micOffset"] | 0.0f;
+        cal.hasTable = readNumbers(calibration["bandLevels"], cal.bandLevelsDb, NUM_RTA_BANDS) &&
+                       readNumbers(calibration["bandMics"], cal.bandMicsDb, NUM_RTA_BANDS);
+        globalData->setCalibration(cal);
     }
+
+    GlobalData::Hearing hearing;
+    hearing.valid = readNumbers(doc["hearing"], hearing.thresholdsSpl, NUM_RTA_BANDS);
+    globalData->setHearing(hearing);
 }
 
 void settingsLoad()

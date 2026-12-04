@@ -4,6 +4,8 @@
 // Jede Funktion liefert ein Promise mit dem Antworttext des ESP32 (bzw. den Einstellungen).
 // -------------------------------------
 
+const numberList = values => values.map(value => value.toFixed(1)).join(',');
+
 export function createDspApi(transport) {
     const send = async (path, args) => (await transport.request(path, args)).text || '';
 
@@ -56,10 +58,24 @@ export function createDspApi(transport) {
         },
         // Musik stumm, kein Ton
         startSilence: durationMs => send('/testSignal', { type: 'silence', duration: durationMs }),
+        // Debug: Testkanäle stumm, Testtöne aus, Testfilter neutral; der ESP32 liest die Werte zur Kontrolle zurück
+        resetTestSignal: () => send('/testSignal', { type: 'reset' }),
         stopTestSignal: () => send('/testSignal', { type: 'off' }),
 
-        // offset = null löscht die Kalibrierung
-        setCalibration: offset => send('/calibration',
-            offset === null ? { valid: 0 } : { valid: 1, offset: Number(offset.toFixed(1)) })
+        // calibration: { offset, table } wie in logic/calibration.js; null löscht die Kalibrierung
+        setCalibration(calibration) {
+            if (!calibration) return send('/calibration', { valid: 0 });
+            const { offset, table } = calibration;
+            return send('/calibration', {
+                valid: 1, offset: Number(offset.toFixed(1)),
+                ...(table && {
+                    level: table.level.toFixed(1), mic: table.mic.toFixed(1), micOffset: table.micOffset.toFixed(1),
+                    bandLevels: numberList(table.bandLevels), bandMics: numberList(table.bandMics)
+                })
+            });
+        },
+
+        // Hörschwelle je Band in dB SPL (für die Diagnose)
+        setHearing: thresholds => send('/hearing', { thresholds: numberList(thresholds) })
     };
 }

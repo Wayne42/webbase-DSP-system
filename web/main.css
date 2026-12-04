@@ -720,6 +720,22 @@ input:checked + .slider:before {
     color: var(--muted);
 }
 
+.fit-debug {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+}
+
+.fit-debug .btn {
+    width: 100%;
+    margin-top: 0;
+    font-size: 15px;
+}
+
+.fit-debug .hint {
+    margin: 8px 0 0;
+}
+
 /* Leiste oben: Start ... Ergebnis, erledigte Schritte lassen sich antippen und wiederholen */
 .fit-progress {
     display: flex;
@@ -1240,6 +1256,105 @@ input:checked + .slider:before {
 .rta-channel .toggle-btn.active {
     background: var(--text);
     border-color: var(--text);
+}
+
+.rta-units {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 6px 0 8px;
+}
+
+.rta-units .toggle-btn {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.rta-units .hint {
+    margin: 0;
+}
+
+/* Nutzen der Hörhilfe */
+.benefit {
+    margin: 12px 0 4px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--bg);
+}
+
+.benefit h3,
+.cal-area h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+.benefit-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 8px;
+}
+
+.benefit-stats dd {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.benefit-stats dt {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.benefit .hint {
+    margin: 0;
+}
+
+/* Messtabelle (Einmessen und Diagnose) */
+.cal-area {
+    margin-top: 16px;
+}
+
+.cal-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 12px;
+}
+
+.cal-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-table th,
+.cal-table td {
+    padding: 5px 4px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.cal-table th:first-child,
+.cal-table td:first-child {
+    text-align: left;
+}
+
+.cal-table th {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.cal-table th small {
+    display: block;
+    font-weight: 400;
+}
+
+.cal-table tbody tr:last-child td {
+    border-bottom: none;
+    font-weight: 700;
 }
 
 /* Testsignale aus diesem Gerät */

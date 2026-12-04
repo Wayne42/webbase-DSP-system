@@ -17,6 +17,7 @@ import { designFilters } from '../logic/eq-design.js';
 import { formatCompact, formatDbChange, formatFreq } from '../logic/numbers.js';
 import { PREF_KEYS, preferences } from '../state/preferences.js';
 import { createBoostChart } from './charts/boost-chart.js';
+import { renderCalibrationTable } from './calibration-table.js';
 import { explainFitting } from './fitting-explanation.js';
 import { initDynamicsSteps } from './fitting-dynamics.js';
 import { initHearingStep } from './fitting-hearing.js';
@@ -237,8 +238,10 @@ export function initFitting({ api, store, actions }) {
     function showMeasure() {
         showStep('fitMeasure');
         $('fitMeasureNext').hidden = true;
+        const { table } = store.get().calibration;
         $('fitMeasureStart').textContent = 'Einmessen';
-        setMeasureProgress(0, 'Dauert etwa 35 Sekunden.');
+        renderCalibrationTable($('fitMeasureTable'), table); // letzte Messung, falls es eine gibt
+        setMeasureProgress(0, table ? 'Unten steht die letzte Messung. Neu messen dauert etwa 35 Sekunden.' : 'Dauert etwa 35 Sekunden.');
     }
     onClick('fitMeasureStart', async () => {
         $('fitMeasureNext').hidden = true;
@@ -248,22 +251,20 @@ export function initFitting({ api, store, actions }) {
         try {
             await mic.start();
             const result = await measureRoom({
-                api, mic, micOffset, measureOutputLevel: actions.measureOutputLevel,
+                api, mic, micOffset, measureOutputLevel: actions.measureOutputLevel, watchMeter: actions.watchMeter,
+                onTable: table => renderCalibrationTable($('fitMeasureTable'), table),
                 onProgress: setMeasureProgress, isCancelled: () => cancelled
             });
             if (!result || cancelled) return;
-            const { warnings, ...values } = result;
-            const offset = Math.round(values.offset * 10) / 10;
-            await api.setCalibration(offset);
-            store.set({ calibration: { valid: true, offset } });
+            const { warnings, table, ...values } = result;
+            const calibration = { valid: true, offset: Math.round(values.offset * 10) / 10, table };
+            await api.setCalibration(calibration);
+            store.set({ calibration });
             room = values;
             preferences.set(PREF_KEYS.fittingRoom, room);
-            if (warnings.length === 0) {
-                cancelMeasure = null; // fertig, der nächste Schritt darf die Leiste freigeben
-                await completeStep('fitMeasure');
-                return;
-            }
+            setMeasureProgress(1, 'Fertig. Die Tabelle ist auf dem ESP32 gespeichert und steht auch in der Diagnose.');
             status(warnings.join(' '), 'warn');
+            $('fitMeasureNext').textContent = warnings.length ? 'Trotzdem weiter' : 'Weiter';
             $('fitMeasureStart').textContent = 'Noch einmal messen';
             $('fitMeasureNext').hidden = false;
         } catch (err) {
@@ -448,6 +449,8 @@ export function initFitting({ api, store, actions }) {
             await api.setGain('post', FITTING.postGainDb);
             await setBypass(BYPASS_NONE);
             await rampPreGain(preGain);
+            // Nur für die Anzeige in der Diagnose; eine ältere Firmware kennt den Befehl noch nicht
+            await api.setHearing(fitting.hearing.map(band => band.thresholdSpl)).catch(err => console.warn(err));
             await actions.loadSettings(); // Anzeige im Equalizer und Stand für die nächste Sicherung
             $('fitDiscard').hidden = !getBackup() || !['fitPrepare', 'fitResult'].includes(currentStep);
             status('✓ Eingestellt und auf dem ESP32 gespeichert', 'ok');
@@ -503,6 +506,13 @@ export function initFitting({ api, store, actions }) {
         if (test) test.cancel();
         if (cancelMeasure) cancelMeasure();
     }
+    // Debug: laufenden Test abbrechen und alles, was der ADAU für die Kalibrierung benutzt, in den Ruhezustand bringen
+    onClick('fitResetSignals', async () => {
+        cancelRunning();
+        const text = await enqueue(() => api.resetTestSignal());
+        if (MEASURE_STEPS.includes(currentStep)) openers[currentStep](); // Anzeige des abgebrochenen Schritts zurücksetzen
+        status('✓ ' + text, 'ok');
+    });
     store.subscribe(({ connection }) => {
         if (connection.state === 'ok' || currentStep === 'fitPrepare') {
             renderPrepare();

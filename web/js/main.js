@@ -10,6 +10,8 @@
 // Datenfluss: ESP32 -> services -> store -> ui (zeichnet neu);  Klick in ui -> api -> ESP32
 // -------------------------------------
 
+import { TEST_BANDS } from './config.js';
+import { normalizeCalibration } from './logic/calibration.js';
 import { createBleTransport } from './services/ble-transport.js';
 import { createDspApi } from './services/dsp-api.js';
 import { createStore } from './state/store.js';
@@ -40,7 +42,8 @@ const store = createStore({
     settings: null,
     loading: false,
     loadError: null,
-    calibration: { valid: false, offset: 0 },
+    calibration: normalizeCalibration(null),
+    hearing: null,
     diagBypass: { ...NO_BYPASS },
     rtaFreqs: null,
     liveMeter: preferences.get(PREF_KEYS.liveMeter, false) === true,
@@ -62,14 +65,12 @@ const actions = {
         store.set({ loading: true, loadError: null });
         try {
             const settings = await api.getSettings();
-            const calibration = settings.calibration && settings.calibration.valid
-                ? { valid: true, offset: Number(settings.calibration.offset) || 0 }
-                : { valid: false, offset: 0 };
             store.set({
                 loading: false,
                 settings,
                 muted: settings.mute === 0, // 0 = stumm
-                calibration,
+                calibration: normalizeCalibration(settings.calibration),
+                hearing: Array.isArray(settings.hearing) && settings.hearing.length === TEST_BANDS.length ? settings.hearing : null,
                 diagBypass: { ...NO_BYPASS, ...settings.diagBypass },
                 rtaFreqs: settings.rtaFreqs || null
             });
