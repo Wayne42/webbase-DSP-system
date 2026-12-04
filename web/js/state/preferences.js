@@ -11,7 +11,9 @@ export const PREF_KEYS = {
     rtaRemoveGains: 'dsp.rtaRemoveGains',          // Diagnose: Pre/PostGain herausrechnen
     micOffset: 'dsp.calMicOffset',                 // Mikrofon-Korrektur dieses Geräts (dB)
     fittingRoom: 'dsp.fittingRoom',                // Einmessen: { offset, bandOffsets, ambientSpl }
-    fittingHearing: 'dsp.fittingHearing',          // Hörtest: { room, noise, thresholds, repeatDiff, falseClicks }
+    fittingHearing: 'dsp.fittingHearing',          // Hörtest: { thresholds, repeatDiff, falseClicks }
+    fittingNoise: 'dsp.fittingNoise',              // leiseste Lautstärke: { level, notHeard }
+    fittingMode: 'dsp.fittingMode',                // Hörtest 'button' / 'slider'
     fittingStrength: 'dsp.fittingStrength',        // Anpassung 'weak' / 'medium' / 'strong'
     fittingBackup: 'dsp.fittingBackup'             // Einstellungen von vor dem Hörtest, zum Zurückholen
 };

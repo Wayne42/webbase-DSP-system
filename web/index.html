@@ -366,11 +366,11 @@
     <main class="page" id="viewFitting" hidden>
         <div class="card fit-card" id="fitCard">
             <ol class="fit-progress" id="fitProgress">
-                <li>Start</li>
-                <li>Rauschen</li>
-                <li>Einmessen</li>
-                <li>Hörtest</li>
-                <li>Ergebnis</li>
+                <li><button type="button" data-step="fitPrepare">Start</button></li>
+                <li><button type="button" data-step="fitNoise">Rauschen</button></li>
+                <li><button type="button" data-step="fitMeasure">Einmessen</button></li>
+                <li><button type="button" data-step="fitTest">Hörtest</button></li>
+                <li><button type="button" data-step="fitResult">Ergebnis</button></li>
             </ol>
 
             <!-- 1 Vorbereiten -->
@@ -379,12 +379,24 @@
                 <p>Die App findet heraus, wie laut etwas sein muss, damit du es hörst, und macht einen kurzen Hörtest.
                     Daraus stellt sie alles ein und erklärt dir, warum.</p>
                 <p>Setz dich an deinen Hörplatz und sorge für Ruhe. Alles zusammen dauert etwa 7 Minuten.</p>
-                <p class="fit-note"><strong>Stell den Verstärker jetzt leise.</strong> Beim Start werden alle Einstellungen
-                    zurückgesetzt, dadurch kann es lauter werden. Du kannst sie später zurückholen.</p>
                 <button id="fitConnect" class="btn fit-main-btn">Mit dem DSP verbinden</button>
-                <button id="fitStart" class="btn fit-main-btn" hidden>Los geht’s</button>
-                <button id="fitReuseRoom" class="btn btn-secondary" hidden>Nur den Hörtest wiederholen</button>
-                <button id="fitShowResult" class="btn btn-secondary" hidden>Letztes Ergebnis ansehen</button>
+                <button id="fitContinue" class="btn fit-main-btn" hidden>Dort weitermachen, wo du warst</button>
+                <div id="fitSingleSteps" hidden>
+                    <h3>Einen Schritt wiederholen</h3>
+                    <p>Verstärker und Hörplatz dafür <strong>nicht verändern</strong>. Alle anderen Werte bleiben erhalten.</p>
+                    <div class="fit-single-steps">
+                        <button type="button" data-step="fitNoise" class="btn btn-secondary">Rauschen</button>
+                        <button type="button" data-step="fitMeasure" class="btn btn-secondary">Einmessen</button>
+                        <button type="button" data-step="fitTest" class="btn btn-secondary">Hörtest</button>
+                        <button type="button" data-step="fitResult" class="btn btn-secondary">Ergebnis ansehen</button>
+                    </div>
+                    <h3>Oder alles neu</h3>
+                </div>
+                <div id="fitStartArea" hidden>
+                    <p class="fit-note"><strong>Stell den Verstärker vorher leise.</strong> Beim Start werden alle Einstellungen
+                        zurückgesetzt, dadurch kann es lauter werden. Du kannst sie später zurückholen.</p>
+                    <button id="fitStart" class="btn fit-main-btn">Los geht’s</button>
+                </div>
                 <p class="hint">Das ist kein medizinischer Hörtest und ersetzt keinen Besuch beim HNO-Arzt.</p>
             </section>
 
@@ -427,13 +439,46 @@
             <section id="fitTest" class="fit-step" hidden>
                 <h2>Hörtest</h2>
                 <div id="fitTestIntro">
-                    <p>Du hörst gleich kurze, sehr leise Rauschtöne mit Pausen dazwischen.
-                        Tippe jedes Mal auf den großen Knopf, wenn du etwas hörst, auch wenn es nur ganz leise ist.</p>
-                    <p>Bleib dabei ruhig sitzen. Der Test dauert etwa 4 Minuten.</p>
+                    <div class="segmented" role="group" aria-label="Art des Hörtests">
+                        <button type="button" data-test-mode="button">Knopf drücken</button>
+                        <button type="button" data-test-mode="slider">Selbst einstellen</button>
+                    </div>
+                    <div id="fitTestHintButton" class="fit-test-hint">
+                        <p>Du hörst kurze, sehr leise Rauschtöne mit Pausen dazwischen. Tippe jedes Mal auf den großen Knopf,
+                            wenn du etwas hörst, auch wenn es nur ganz leise ist.</p>
+                        <p>Dauert etwa 4 Minuten. Genauer, weil die App den Ton mehrmals prüft.</p>
+                    </div>
+                    <div id="fitTestHintSlider" class="fit-test-hint">
+                        <p>Bei jedem Ton stellst du die Lautstärke selbst so ein, dass du ihn <strong>gerade noch hörst</strong>.</p>
+                        <p>Dauert etwa 2 Minuten.</p>
+                    </div>
+                    <button id="fitTestStart" class="btn fit-main-btn">Hörtest starten</button>
+                    <div id="fitRepeat" hidden>
+                        <h3>Nur eine Frequenz wiederholen</h3>
+                        <div id="fitRepeatBands" class="fit-bands"></div>
+                    </div>
                 </div>
-                <div class="fit-bar"><div id="fitTestBar"></div></div>
-                <button id="fitTestStart" class="btn fit-main-btn">Hörtest starten</button>
-                <button id="fitHeard" class="btn fit-heard-btn" hidden>Ich höre etwas</button>
+
+                <!-- Modus "Knopf drücken" -->
+                <div id="fitTestButtonArea" hidden>
+                    <div class="fit-bar"><div id="fitTestBar"></div></div>
+                    <button id="fitHeard" class="btn fit-heard-btn">Ich höre etwas</button>
+                </div>
+
+                <!-- Modus "Selbst einstellen" -->
+                <div id="fitTestSliderArea" hidden>
+                    <div id="fitSliderBands" class="fit-bands"></div>
+                    <p id="fitSliderTitle" class="fit-slider-title" aria-live="polite"></p>
+                    <p>Schieb den Regler langsam nach rechts, bis du den Ton hörst. Dann wieder etwas zurück, bis du ihn
+                        <strong>gerade noch</strong> hörst.</p>
+                    <input type="range" id="fitLevel" class="fit-level" step="1" aria-label="Lautstärke des Tons">
+                    <div class="btn-row">
+                        <button type="button" id="fitSofter" class="btn btn-secondary">− leiser</button>
+                        <button type="button" id="fitLouder" class="btn btn-secondary">+ lauter</button>
+                    </div>
+                    <button type="button" id="fitSliderOk" class="btn fit-main-btn">Gerade noch hörbar</button>
+                    <button type="button" id="fitSliderNotHeard" class="btn btn-secondary" hidden>Ich höre auch so nichts</button>
+                </div>
                 <button id="fitTestCancel" class="link-btn fit-link" hidden>Abbrechen</button>
             </section>
 
@@ -480,7 +525,7 @@
 
                 <button id="fitKeep" class="btn fit-main-btn">So lassen</button>
                 <button id="fitApply" class="btn btn-secondary">Noch einmal an den DSP senden</button>
-                <button id="fitRestart" class="link-btn fit-link">Neu beginnen</button>
+                <p class="hint">Einen Schritt wiederholen? Tippe oben auf „Rauschen“, „Einmessen“ oder „Hörtest“.</p>
             </section>
 
             <p id="fitStatus" class="status fit-status" aria-live="polite"></p>

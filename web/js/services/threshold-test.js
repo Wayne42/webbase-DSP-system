@@ -7,7 +7,8 @@ import { createThresholdSearch, randomPauseMs, testRange } from '../logic/hearin
 
 const DOUBLE_CLICK_MS = 600; // ein zweiter Klick so kurz danach gehört noch zum selben Ton
 
-export function createThresholdTest({ api, bandOffsets, onProgress }) {
+// order: Bänder (Indizes in TEST_BANDS); kommt eins doppelt vor, dient es als Kontrolle
+export function createThresholdTest({ api, bandOffsets, order, onProgress }) {
     let cancelled = false;
     let wake = null;        // beendet die laufende Wartezeit vorzeitig
     let toneStart = null;   // Zeitpunkt des Tons, solange eine Antwort zählt
@@ -52,14 +53,14 @@ export function createThresholdTest({ api, bandOffsets, onProgress }) {
             if (wake) wake();
         },
 
-        // Liefert { thresholds: [{ level, notHeard }], repeatDiff, falseClicks } oder null bei Abbruch
+        // Liefert { thresholds: [{ level, notHeard } je getestetem Band], repeatDiff, falseClicks } oder null bei Abbruch
         async run() {
             const thresholds = [];
             let repeatDiff = 0;
             try {
                 await api.startSilence(10000); // Musik schon vor dem ersten Ton stumm
-                for (const [n, band] of HEARING_TEST.order.entries()) {
-                    onProgress(n / HEARING_TEST.order.length);
+                for (const [n, band] of order.entries()) {
+                    onProgress(n / order.length);
                     const search = createThresholdSearch(testRange(bandOffsets[band]));
                     while (!search.result()) {
                         const answer = await playTone(TEST_BANDS[band].freq, search.level());

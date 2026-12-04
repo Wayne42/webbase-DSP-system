@@ -1,7 +1,8 @@
 // -------------------------------------
 // Darstellung: Ansicht "Kalibrierung & Hörtest", ein Schritt nach dem anderen
 //   1 Zurücksetzen und Verstärker einstellen -> 2 leiseste Lautstärke (PreGain) -> 3 Einmessen -> 4 Hörtest -> 5 Ergebnis
-// Abläufe: services/noise-threshold.js, services/room-measurement.js, services/threshold-test.js; Rechenregeln: logic/fitting.js
+// Die Schritte 2 bis 4 speichern ihr Ergebnis einzeln und lassen sich jederzeit einzeln wiederholen.
+// Hörtest: ui/fitting-hearing.js; Abläufe: services/noise-threshold.js, services/room-measurement.js; Rechenregeln: logic/fitting.js
 // -------------------------------------
 
 import { CALIBRATION, FILTER_COUNT, FILTER_TYPE, FITTING, TEST_BANDS } from '../config.js';
@@ -9,7 +10,6 @@ import { $, setStatus } from './dom.js';
 import { createMicrophone } from '../services/audio.js';
 import { measureRoom } from '../services/room-measurement.js';
 import { createNoiseTest } from '../services/noise-threshold.js';
-import { createThresholdTest } from '../services/threshold-test.js';
 import { isUnsure } from '../logic/hearing-test.js';
 import { computeDynamics, computeEq, computeHearing, computePreGain } from '../logic/fitting.js';
 import { designFilters } from '../logic/eq-design.js';
@@ -17,8 +17,10 @@ import { formatCompact, formatDbChange, formatFreq } from '../logic/numbers.js';
 import { PREF_KEYS, preferences } from '../state/preferences.js';
 import { createBoostChart } from './charts/boost-chart.js';
 import { explainFitting } from './fitting-explanation.js';
+import { initHearingStep } from './fitting-hearing.js';
 
 const STEP_NUMBERS = { fitPrepare: 1, fitVolume: 1, fitNoise: 2, fitMeasure: 3, fitTest: 4, fitResult: 5 };
+const MEASURE_STEPS = ['fitNoise', 'fitMeasure', 'fitTest']; // Reihenfolge
 const RAMP_STEP_DB = 2; // PreGain in Schritten hochfahren, damit die Musik nicht plötzlich laut wird
 const RAMP_STEP_MS = 150;
 const BYPASS_ALL = { pre: true, eq: true, comp: true, exp: true, limiter: false };
@@ -29,13 +31,13 @@ export function initFitting({ api, store, actions }) {
     const micOffset = Number(preferences.get(PREF_KEYS.micOffset, CALIBRATION.micOffsetDefaultDb)) || CALIBRATION.micOffsetDefaultDb;
 
     let room = preferences.get(PREF_KEYS.fittingRoom, null);             // { offset, bandOffsets, ambientSpl }
-    let hearingResult = preferences.get(PREF_KEYS.fittingHearing, null); // { room, noise, thresholds, repeatDiff, falseClicks }
-    if (hearingResult && !hearingResult.noise) hearingResult = null;     // aus einer älteren Version, ohne PreGain
+    let hearingResult = preferences.get(PREF_KEYS.fittingHearing, null); // { thresholds, repeatDiff, falseClicks }
+    let noise = preferences.get(PREF_KEYS.fittingNoise, null) || (hearingResult && hearingResult.noise) || null; // { level, notHeard }
+    // Schritte, die noch fehlen; beim Neubeginn alle
+    const openSteps = new Set(MEASURE_STEPS.filter(step => !{ fitNoise: noise, fitMeasure: room, fitTest: hearingResult }[step]));
     let strength = preferences.get(PREF_KEYS.fittingStrength, 'medium');
     if (!FITTING.strengths[strength]) strength = 'medium';
     let currentStep = 'fitPrepare';
-    let noise = null;                // leiseste Lautstärke: { level, notHeard }
-    let skipMeasure = false;         // letzte Messung des Raums weiterverwenden
     let fitting = null;              // { hearing, eq, dynamics, preGain, noise }
     let test = null;                 // laufender Test mit press() und cancel() (leiseste Lautstärke oder Hörtest)
     let cancelMeasure = null;        // gesetzt, solange eingemessen wird
@@ -52,19 +54,56 @@ export function initFitting({ api, store, actions }) {
     function showStep(id) {
         currentStep = id;
         Object.keys(STEP_NUMBERS).forEach(step => { $(step).hidden = step !== id; });
-        [...$('fitProgress').children].forEach((item, i) => {
-            item.classList.toggle('active', i + 1 === STEP_NUMBERS[id]);
-            item.classList.toggle('done', i + 1 < STEP_NUMBERS[id]);
-        });
+        renderProgress();
         $('fitDiscard').hidden = !getBackup() || !['fitPrepare', 'fitResult'].includes(id);
         if (id === 'fitPrepare') renderPrepare();
         status('');
     }
 
-    // Knopf während der Aktion sperren, Fehler unter der Karte zeigen
-    function onClick(id, action) {
-        $(id).addEventListener('click', async () => {
-            $(id).disabled = true;
+    // Darf man diesen Schritt jetzt öffnen? Der Hörtest braucht die Messung, das Ergebnis braucht alles.
+    function isReachable(id) {
+        if (id === 'fitPrepare') return true;
+        if (!actions.isConnected()) return false;
+        if (id === 'fitResult') return openSteps.size === 0;
+        const index = MEASURE_STEPS.indexOf(id);
+        return MEASURE_STEPS.slice(0, index).every(step => !openSteps.has(step)) && (openSteps.size < MEASURE_STEPS.length || currentStep !== 'fitPrepare');
+    }
+
+    // Leiste oben: zeigt, was erledigt ist, und öffnet einzelne Schritte zum Wiederholen
+    const progressButtons = [...document.querySelectorAll('#fitProgress [data-step]')];
+    function renderProgress() {
+        const busy = !!test || !!cancelMeasure;
+        progressButtons.forEach(button => {
+            const { step } = button.dataset;
+            const active = STEP_NUMBERS[step] === STEP_NUMBERS[currentStep];
+            button.classList.toggle('active', active);
+            button.classList.toggle('done', MEASURE_STEPS.includes(step) ? !openSteps.has(step) : step === 'fitPrepare' && openSteps.size < MEASURE_STEPS.length);
+            button.disabled = busy || !isReachable(step);
+            if (active) button.setAttribute('aria-current', 'step');
+            else button.removeAttribute('aria-current');
+        });
+    }
+
+    const openers = { fitPrepare: () => showStep('fitPrepare'), fitNoise: showNoise, fitMeasure: showMeasure, fitTest: showTest, fitResult: showResult };
+    document.querySelectorAll('#viewFitting [data-step]').forEach(button => button.addEventListener('click', () => openers[button.dataset.step]()));
+
+    // Schritt fertig: weiter zum nächsten, der noch fehlt; fehlt keiner, alles einstellen und das Ergebnis zeigen
+    function completeStep(step) {
+        openSteps.delete(step);
+        const next = MEASURE_STEPS.find(id => openSteps.has(id));
+        if (next) {
+            openers[next]();
+            return null;
+        }
+        showResult();
+        return applyFitting();
+    }
+
+    // Knopf (id oder Element) während der Aktion sperren, Fehler unter der Karte zeigen
+    function onClick(idOrElement, action) {
+        const button = typeof idOrElement === 'string' ? $(idOrElement) : idOrElement;
+        button.addEventListener('click', async () => {
+            button.disabled = true;
             status('');
             try {
                 if (!actions.isConnected()) throw new Error('Bitte zuerst mit dem DSP verbinden.');
@@ -72,7 +111,7 @@ export function initFitting({ api, store, actions }) {
             } catch (err) {
                 fail(err);
             } finally {
-                $(id).disabled = false;
+                button.disabled = false;
             }
         });
     }
@@ -95,41 +134,53 @@ export function initFitting({ api, store, actions }) {
         $('fitConnect').hidden = connected;
         $('fitConnect').disabled = connection.state === 'pending' || !connection.clickable;
         $('fitConnect').textContent = connection.state === 'pending' ? 'Verbinde …' : 'Mit dem DSP verbinden';
-        $('fitStart').hidden = !connected;
-        $('fitReuseRoom').hidden = !connected || !room;
-        $('fitShowResult').hidden = !connected || !hearingResult;
+        $('fitStartArea').hidden = !connected;
+        $('fitStart').textContent = openSteps.size === MEASURE_STEPS.length ? 'Los geht’s' : 'Ganz neu beginnen';
+        $('fitContinue').hidden = !connected || openSteps.size === 0 || openSteps.size === MEASURE_STEPS.length;
+        $('fitSingleSteps').hidden = !connected || openSteps.size > 0;
+        renderProgress();
     }
     $('fitConnect').addEventListener('click', () => actions.connect());
 
-    // Bisherige Einstellungen merken (bis sie behalten oder verworfen werden), dann alles zurücksetzen
-    async function prepareDsp() {
+    // Bisherige Einstellungen merken, bis sie behalten oder verworfen werden
+    function saveBackup() {
         const { settings } = store.get();
         if (!settings) throw new Error('Die Einstellungen sind noch nicht geladen. Bitte gleich noch einmal versuchen.');
-        if (!getBackup()) {
-            preferences.set(PREF_KEYS.fittingBackup, {
-                preGain: settings.preGain, postGain: settings.postGain, filters: settings.filters,
-                compressor: settings.compressor, limiter: settings.limiter
-            });
-        }
+        if (getBackup()) return;
+        preferences.set(PREF_KEYS.fittingBackup, {
+            preGain: settings.preGain, postGain: settings.postGain, filters: settings.filters,
+            compressor: settings.compressor, limiter: settings.limiter
+        });
+    }
+
+    // Ganz neu beginnen: alles zurücksetzen, damit der Verstärker ohne alte Einstellungen eingestellt wird.
+    // Beim Wiederholen einzelner Schritte ist das nicht nötig, die Testtöne umgehen PreGain, EQ und Kompressor.
+    async function prepareDsp() {
+        saveBackup();
         await enqueue(async () => {
             await actions.resetAll();
             await api.setGain('post', FITTING.postGainDb); // Platz nach oben für PreGain und EQ
         });
     }
-    onClick('fitStart', async () => { await prepareDsp(); skipMeasure = false; showStep('fitVolume'); });
-    onClick('fitReuseRoom', async () => { await prepareDsp(); skipMeasure = true; showNoise(); });
-    onClick('fitShowResult', async () => showResult());
+    onClick('fitStart', async () => {
+        await prepareDsp();
+        MEASURE_STEPS.forEach(step => openSteps.add(step));
+        showStep('fitVolume');
+    });
+    $('fitContinue').addEventListener('click', () => openers[MEASURE_STEPS.find(step => openSteps.has(step))]());
     $('fitVolumeOk').addEventListener('click', () => showNoise());
 
     // Großen Knopf zeigen und den Test laufen lassen; liefert das Ergebnis oder null bei Abbruch
     async function runTest(newTest, setRunning) {
         test = newTest;
         setRunning(true);
+        renderProgress();
         try {
             return await newTest.run();
         } finally {
             test = null;
             setRunning(false);
+            renderProgress();
         }
     }
 
@@ -157,6 +208,7 @@ export function initFitting({ api, store, actions }) {
         if (!result) return;
         if (result.notHeard) throw new Error('Du hast das Rauschen nicht gehört. Bitte den Verstärker weiter aufdrehen und noch einmal starten.');
         noise = result;
+        preferences.set(PREF_KEYS.fittingNoise, noise);
         const preGain = computePreGain(noise.level);
         $('fitNoiseIntro').hidden = true;
         $('fitNoiseDone').textContent = preGain > 0
@@ -166,7 +218,7 @@ export function initFitting({ api, store, actions }) {
         $('fitNoiseNext').hidden = false;
         $('fitNoiseStart').textContent = 'Noch einmal';
     });
-    $('fitNoiseNext').addEventListener('click', () => (skipMeasure ? showTest() : showMeasure()));
+    onClick('fitNoiseNext', () => completeStep('fitNoise'));
 
     // --- 3 Einmessen ---
     function setMeasureProgress(part, text) {
@@ -183,6 +235,7 @@ export function initFitting({ api, store, actions }) {
         $('fitMeasureNext').hidden = true;
         let cancelled = false;
         cancelMeasure = () => { cancelled = true; };
+        renderProgress();
         try {
             await mic.start();
             const result = await measureRoom({
@@ -197,7 +250,8 @@ export function initFitting({ api, store, actions }) {
             room = values;
             preferences.set(PREF_KEYS.fittingRoom, room);
             if (warnings.length === 0) {
-                showTest();
+                cancelMeasure = null; // fertig, der nächste Schritt darf die Leiste freigeben
+                await completeStep('fitMeasure');
                 return;
             }
             status(warnings.join(' '), 'warn');
@@ -210,38 +264,40 @@ export function initFitting({ api, store, actions }) {
         } finally {
             cancelMeasure = null;
             mic.stop();
+            renderProgress();
         }
     });
-    $('fitMeasureNext').addEventListener('click', () => showTest());
+    onClick('fitMeasureNext', () => completeStep('fitMeasure'));
 
     // --- 4 Hörtest ---
-    function setTestRunning(running) {
-        $('fitTestIntro').hidden = running;
-        $('fitTestStart').hidden = running;
-        $('fitHeard').hidden = !running;
-        $('fitTestCancel').hidden = !running;
-        $('fitTestBar').style.width = '0%';
-    }
+    const setPressed = (buttons, isActive) => buttons.forEach(button => {
+        button.classList.toggle('active', isActive(button));
+        button.setAttribute('aria-pressed', String(isActive(button)));
+    });
+    const hearingStep = initHearingStep({
+        api, onClick, runTest, setPressed,
+        getRoom: () => room,
+        getThresholds: () => (openSteps.has('fitTest') ? null : hearingResult.thresholds),
+        // Nur die getesteten Frequenzen ersetzen, der Rest bleibt
+        onResult: ({ thresholds, repeatDiff, falseClicks }) => {
+            const single = TEST_BANDS.some((_, i) => !thresholds[i]);
+            hearingResult = {
+                thresholds: TEST_BANDS.map((_, i) => thresholds[i] || hearingResult.thresholds[i]),
+                repeatDiff: single ? hearingResult.repeatDiff : repeatDiff,
+                falseClicks: single ? hearingResult.falseClicks : falseClicks
+            };
+            preferences.set(PREF_KEYS.fittingHearing, hearingResult);
+            return completeStep('fitTest');
+        }
+    });
     function showTest() {
         showStep('fitTest');
-        setTestRunning(false);
+        hearingStep.show();
     }
-    onClick('fitTestStart', async () => {
-        const measuredRoom = room;
-        const result = await runTest(createThresholdTest({
-            api, bandOffsets: measuredRoom.bandOffsets,
-            onProgress: part => { $('fitTestBar').style.width = `${Math.round(part * 100)}%`; }
-        }), setTestRunning);
-        if (!result) return;
-        hearingResult = { room: measuredRoom, noise, ...result };
-        preferences.set(PREF_KEYS.fittingHearing, hearingResult);
-        showResult();
-        await applyFitting();
-    });
     const heardButtons = [$('fitNoiseHeard'), $('fitHeard')];
     const cancelButtons = [$('fitNoiseCancel'), $('fitTestCancel')];
     function press() {
-        if (!test) return;
+        if (!test || !test.press) return;
         test.press();
         heardButtons.forEach(button => button.classList.add('is-pressed')); // gleiche Rückmeldung, egal ob gerade ein Ton lief
         setTimeout(() => heardButtons.forEach(button => button.classList.remove('is-pressed')), 150);
@@ -249,7 +305,7 @@ export function initFitting({ api, store, actions }) {
     heardButtons.forEach(button => button.addEventListener('pointerdown', press));
     cancelButtons.forEach(button => button.addEventListener('click', () => { if (test) test.cancel(); }));
     document.addEventListener('keydown', event => {
-        if (!test || cancelButtons.includes(event.target) || (event.code !== 'Space' && event.code !== 'Enter')) return;
+        if (!test || !test.press || cancelButtons.includes(event.target) || (event.code !== 'Space' && event.code !== 'Enter')) return;
         event.preventDefault();
         if (!event.repeat) press();
     });
@@ -266,10 +322,6 @@ export function initFitting({ api, store, actions }) {
     });
     const strengthButtons = [...document.querySelectorAll('[data-strength]')];
     const compareButtons = [...document.querySelectorAll('[data-compare]')];
-    const setPressed = (buttons, isActive) => buttons.forEach(button => {
-        button.classList.toggle('active', isActive(button));
-        button.setAttribute('aria-pressed', String(isActive(button)));
-    });
 
     // Textbaustein aus einem <template> füllen: values = { data-role: Text }
     function fromTemplate(id, values) {
@@ -282,11 +334,11 @@ export function initFitting({ api, store, actions }) {
     }
 
     function renderResult() {
-        const hearing = computeHearing({ ...hearingResult.room, thresholds: hearingResult.thresholds });
-        const preGain = computePreGain(hearingResult.noise.level);
+        const hearing = computeHearing({ ...room, thresholds: hearingResult.thresholds });
+        const preGain = computePreGain(noise.level);
         const eq = computeEq(hearing, strength, preGain);
-        const dynamics = computeDynamics(hearing, eq, hearingResult.room.offset, preGain);
-        fitting = { hearing, eq, dynamics, preGain, noise: hearingResult.noise };
+        const dynamics = computeDynamics(hearing, eq, room.offset, preGain);
+        fitting = { hearing, eq, dynamics, preGain, noise };
 
         setPressed(strengthButtons, button => button.dataset.strength === strength);
         chart.update(eq.map(band => band.boost));
@@ -327,6 +379,7 @@ export function initFitting({ api, store, actions }) {
     function applyFitting() {
         const { eq, dynamics, preGain } = fitting;
         return enqueue(async () => {
+            saveBackup();
             status('Wird eingestellt …', 'info');
             const filters = designFilters(TEST_BANDS, eq.map(band => band.boost));
             for (const [i, { freq, gain, q }] of filters.entries()) {
@@ -337,6 +390,8 @@ export function initFitting({ api, store, actions }) {
             await api.setGain('post', FITTING.postGainDb);
             await setBypass(BYPASS_NONE);
             await rampPreGain(preGain);
+            await actions.loadSettings(); // Anzeige im Equalizer und Stand für die nächste Sicherung
+            $('fitDiscard').hidden = !getBackup() || !['fitPrepare', 'fitResult'].includes(currentStep);
             status('✓ Eingestellt und auf dem ESP32 gespeichert', 'ok');
         });
     }
@@ -384,7 +439,6 @@ export function initFitting({ api, store, actions }) {
         showStep('fitPrepare');
         status('✓ Die vorherigen Einstellungen sind wieder aktiv.', 'ok');
     });
-    $('fitRestart').addEventListener('click', () => showStep('fitPrepare'));
 
     // --- Abbruch: Ansicht verlassen oder Verbindung weg ---
     function cancelRunning() {

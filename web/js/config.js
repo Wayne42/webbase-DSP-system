@@ -75,6 +75,13 @@ export const HEARING_TEST = {
     maxFalseClicks: 5
 };
 
+// Hörtest, selbst einstellen: der Ton pulsiert, die Person stellt ihn gerade noch hörbar ein
+export const SLIDER_TEST = {
+    toneMs: 900,
+    pauseMs: 500,
+    buttonStepDb: 2        // Knöpfe "leiser" / "lauter"
+};
+
 // Leiseste Lautstärke: Rauschen wird lauter, bis man es gerade hört -> PreGain
 export const NOISE_TEST = {
     startDb: -94,          // dBFS

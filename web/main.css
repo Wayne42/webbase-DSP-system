@@ -698,13 +698,13 @@ input:checked + .slider:before {
     margin: 24px 0 8px;
 }
 
-.fit-step > .btn {
+.fit-step .btn {
     display: block;
     width: 100%;
     min-height: 48px;
 }
 
-.fit-step > .fit-main-btn {
+.fit-step .fit-main-btn {
     min-height: 60px;
     font-size: 20px;
 }
@@ -720,7 +720,7 @@ input:checked + .slider:before {
     color: var(--muted);
 }
 
-/* Fortschritt oben: 1 Vorbereiten ... 4 Ergebnis */
+/* Leiste oben: Start ... Ergebnis, erledigte Schritte lassen sich antippen und wiederholen */
 .fit-progress {
     display: flex;
     gap: 6px;
@@ -732,19 +732,98 @@ input:checked + .slider:before {
 }
 
 .fit-progress li {
-    flex: 1;
-    padding-top: 6px;
-    border-top: 4px solid var(--border);
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
-.fit-progress li.done {
+.fit-progress button,
+.fit-progress button:disabled {
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 0 0;
+    border: none;
+    border-top: 4px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-align: left;
+    vertical-align: top;
+}
+
+.fit-progress button:not(:disabled) {
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--border);
+    text-underline-offset: 3px;
+}
+
+.fit-progress button.done {
     border-color: var(--accent);
 }
 
-.fit-progress li.active {
+.fit-progress button.active {
     border-color: var(--accent);
     color: var(--text);
     font-weight: 700;
+    text-decoration: none;
+}
+
+.fit-single-steps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.fit-single-steps .btn {
+    margin-top: 0;
+}
+
+/* Hörtest: Knöpfe je Frequenz */
+.fit-bands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.fit-band {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.fit-band.done {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.fit-band.active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 700;
+}
+
+.fit-test-hint {
+    margin-top: 16px;
+}
+
+.fit-slider-title {
+    font-size: 22px;
+    font-weight: 700;
+}
+
+/* Großer Regler, gut mit dem Daumen zu treffen */
+.fit-level {
+    height: 56px;
+    touch-action: pan-y;
 }
 
 .fit-bar {
@@ -769,7 +848,7 @@ input:checked + .slider:before {
 }
 
 /* Der große Knopf im Hörtest: kein Doppeltipp-Zoom, keine verzögerte Reaktion */
-.fit-step > .fit-heard-btn {
+.fit-step .fit-heard-btn {
     min-height: min(50vh, 340px);
     border-radius: 24px;
     font-size: 32px;
