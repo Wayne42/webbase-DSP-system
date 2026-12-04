@@ -20,8 +20,6 @@
 #define DSP_ADDR_UNASSIGNED 0   // Platzhalter für noch nicht vergebene DSP-Adressen (0 = Stack, wird nie beschrieben)
 #define FILTER_PARAMETER_COUNT 5 // B2, B1, B0, A2, A1 liegen hintereinander im DSP-Speicher
 #define NUM_RTA_BANDS 7          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/js/config.js passen
-#define RTA_DB_MIN -120.0f       // Untergrenze der Diagnose-Pegel (Stille / -inf wird hierauf begrenzt)
-#define RTA_DB_MAX 24.0f         // Obergrenze der Diagnose-Pegel
 
 // DSP-Adressen eines Filters (Stereo: Ch1 + Ch2)
 // Es wird nur die Startadresse (B2) benötigt, B1, B0, A2, A1 folgen direkt danach
@@ -115,6 +113,18 @@ public:
         bool isConfigured() const;
     };
 
+    // Umrechnung der Bandpegel (Level Detector Designer) vom Speicherwert in dBFS. Das Format ist nicht dokumentiert,
+    // deshalb misst die Weboberfläche es mit Tönen bekannter Lautstärke (Pegel-Abgleich, web/js/logic/level-fit.js).
+    // Der ESP32 speichert die Umrechnung nur und schickt immer Rohwerte, gerechnet wird in der Weboberfläche.
+    struct RtaScale
+    {
+        bool valid = false;      // false = noch nicht abgeglichen, die Werte sind dann nicht verlässlich
+        uint8_t source = 0;      // 0 = _RTA_Out, 1 = RMS (rmshi), 2 = gehaltener Wert (held_db)
+        bool logarithmic = true; // true: dB = roh * scale + offset, false: dB = scale * log10(roh) + offset
+        float scale = 96.0f;
+        float offsetDb = 0.0f;
+    };
+
     // Verschachtelte Klasse für Oszillator
     class Meter
     {
@@ -134,10 +144,10 @@ public:
         const uint16_t dspAdressRtaPreR;
         const uint16_t dspAdressRtaPostL;
         const uint16_t dspAdressRtaPostR;
-        float rtaPreL[NUM_RTA_BANDS] = {};
-        float rtaPreR[NUM_RTA_BANDS] = {};
-        float rtaPostL[NUM_RTA_BANDS] = {};
-        float rtaPostR[NUM_RTA_BANDS] = {};
+        RtaScale rtaScale;
+        // Rohwerte aus dem DSP (8.24), unverändert: Ausgangspegel L, R (Leistung) und Bandpegel preL, preR, postL, postR
+        int32_t meterRaw[2] = {};
+        int32_t rtaRaw[4][NUM_RTA_BANDS] = {};
 
     public:
         Meter(
@@ -157,6 +167,10 @@ public:
         uint16_t getsendIntervall();
         void updateMeterValues();
         void updateRtaValues();
+        const RtaScale &getRtaScale() const { return rtaScale; }
+        void setRtaScale(const RtaScale &value) { rtaScale = value; }
+        // Pegel-Abgleich: Speicherwert eines Bands am Ausgang, side 0 = links, 1 = rechts, source wie in RtaScale
+        float readRawPost(uint8_t band, uint8_t side, uint8_t source);
 
         // Liest die Bandpass-Koeffizienten der 4 Diagnose-Blöcke aus dem DSP und berechnet die
         // Mittenfrequenzen in Hz (0 = nicht lesbar). Reihenfolge: preL, preR, postL, postR.
@@ -166,10 +180,10 @@ public:
 
         // Messwerte einmal aus dem DSP lesen (danach getBinary() für Bluetooth)
         void refresh();
-        // Kompaktes Binärformat für Bluetooth (BLE), 65 Bytes, int16 little-endian in 0,1 dB:
-        // [0] Version = 1, Left, Right, GainPre, GainPost, dann je NUM_RTA_BANDS Werte preL, preR, postL, postR
-        // -32768 = kein Wert (Stille / ungültig). Gibt die Länge zurück (0 = Puffer zu klein).
-        static constexpr size_t BINARY_SIZE = 1 + 4 * 2 + 4 * NUM_RTA_BANDS * 2;
+        // Kompaktes Binärformat für Bluetooth (BLE), 125 Bytes, little-endian:
+        // [0] Version = 2, GainPre, GainPost (int16, 0,1 dB), dann Rohwerte des DSP (int32, 8.24 Festkomma):
+        // Ausgangspegel L, R und je NUM_RTA_BANDS Werte preL, preR, postL, postR. Gibt die Länge zurück (0 = Puffer zu klein).
+        static constexpr size_t BINARY_SIZE = 1 + 2 * 2 + 2 * 4 + 4 * NUM_RTA_BANDS * 4;
         size_t getBinary(uint8_t *buffer, size_t capacity);
     };
 
@@ -466,6 +480,8 @@ public:
         float micOffsetDb = 0.0f;
         float bandLevelsDb[NUM_RTA_BANDS] = {}; // je Band: Pegel der Diagnose "nachher" (Mittel aus L und R) in dBFS
         float bandMicsDb[NUM_RTA_BANDS] = {};   // je Band: Mikrofon in dBFS
+        bool hasRaws = false;
+        float bandRaws[NUM_RTA_BANDS] = {};     // je Band: Rohwert der Diagnose "nachher" (Mittel aus L und R), nur zur Anzeige
     };
     const Calibration &getCalibration() const { return calibration; }
     void setCalibration(const Calibration &value) { calibration = value; }

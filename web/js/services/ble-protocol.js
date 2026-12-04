@@ -40,26 +40,25 @@ export function createAssembler(onMessage) {
     };
 }
 
-// Messwerte, Binärformat aus Meter::getBinary() in der Firmware:
-// [0] Version = 1, danach int16 little-endian in 0,1 dB: Left, Right, GainPre, GainPost,
-// danach je Band preL, preR, postL, postR (Anzahl ergibt sich aus der Länge); -32768 = kein Wert.
-// Liefert { Left, Right, Gains: { pre, post }, Rta: { preL, preR, postL, postR } } oder null.
+// Messwerte, Binärformat aus Meter::getBinary() in der Firmware (little-endian):
+// [0] Version = 2, GainPre, GainPost (int16, 0,1 dB), danach Rohwerte des DSP (int32, 8.24 Festkomma):
+// Ausgangspegel L und R (Leistung), je Band preL, preR, postL, postR (Anzahl ergibt sich aus der Länge).
+// Liefert { Gains: { pre, post }, raw: { Left, Right, Rta: { preL, preR, postL, postR } } } oder null (andere Firmware-Version).
+const HEADER_BYTES = 13;
 export function decodeMeter(bytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (view.byteLength < 9 || view.getUint8(0) !== 1) return null;
-    let offset = 1;
+    if (view.byteLength < HEADER_BYTES || view.getUint8(0) !== 2) return null;
+    let offset = 5;
     const read = () => {
-        const value = view.getInt16(offset, true);
-        offset += 2;
-        return value === -32768 ? null : value / 10;
+        const value = view.getInt32(offset, true) / 2 ** 24;
+        offset += 4;
+        return value;
     };
-    const left = read(), right = read(), gainPre = read(), gainPost = read();
-    const bands = Math.floor((view.byteLength - 9) / 8); // 4 Blöcke à 2 Bytes pro Band
+    const Left = read(), Right = read();
+    const bands = Math.floor((view.byteLength - HEADER_BYTES) / 16); // 4 Blöcke à 4 Bytes pro Band
     const block = () => Array.from({ length: bands }, read);
     return {
-        Left: left === null ? -Infinity : left,
-        Right: right === null ? -Infinity : right,
-        Gains: { pre: gainPre || 0, post: gainPost || 0 },
-        Rta: { preL: block(), preR: block(), postL: block(), postR: block() }
+        Gains: { pre: view.getInt16(1, true) / 10, post: view.getInt16(3, true) / 10 },
+        raw: { Left, Right, Rta: { preL: block(), preR: block(), postL: block(), postR: block() } }
     };
 }

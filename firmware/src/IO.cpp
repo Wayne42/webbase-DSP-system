@@ -118,70 +118,36 @@ uint16_t GlobalData::Meter::getsendIntervall() { return sendIntervall_ms; }
 
 void GlobalData::Meter::updateMeterValues()
 {
-    MeterLdB = floatTodB(sqrt(dspReadRegister(dspAdressMeterLCh1)));
-    // Serial.println("Meter L:" + String(MeterLdB));
-    MeterRdB = floatTodB(sqrt(dspReadRegister(dspAdressMeterRCh2)));
-    // Serial.println("Meter R:" + String(MeterRdB));
+    meterRaw[0] = dspReadRawRegister(dspAdressMeterLCh1);
+    meterRaw[1] = dspReadRawRegister(dspAdressMeterRCh2);
+    MeterLdB = floatTodB(sqrt(fixed8_24ToFloat(meterRaw[0])));
+    MeterRdB = floatTodB(sqrt(fixed8_24ToFloat(meterRaw[1])));
 }
 
-// Bandpegel der 4 Diagnose-Blöcke lesen und in dBFS umrechnen.
-// Der DSP rechnet Pegel in Einheiten von 96 dB: Laut Export ist der Parameter DECAY genau "dB/s / (96 * Abtastrate)"
-// (Diagnose 100 dB/s, Limiter 50 dB/s). _RTA_Out_n liegt danach zwischen etwa -1,5 und +0,2 und wird mit 96 multipliziert.
-// Dass _RTA_Out_n diese Einheit hat, ist auf der Hardware noch nicht bestätigt. Deshalb entscheidet der Wertebereich
-// aller 28 Werte: -96-dB-Einheiten werden nie kleiner als -3, direkte dB-Werte fast immer, lineare Leistungen nie negativ.
-enum class RtaFormat : uint8_t
+// Adresse eines Bandpegels. Reihenfolge im DSP-Speicher (dsp/ParamAddress.dat, bei allen 4 Blöcken gleich):
+// _RTA_Out je Band, danach je Band 3 Werte: rmshi, rmslo, held_db
+static uint16_t rtaAddress(uint16_t outAddress, uint8_t band, uint8_t source)
 {
-    Unknown,
-    Db96,  // dB / 96
-    Db,    // dB
-    Linear // Leistung (1.0 = 0 dBFS)
-};
-
-static RtaFormat detectRtaFormat(const float *raw, size_t count)
-{
-    float lowest = 0.0f;
-    for (size_t i = 0; i < count; i++)
-    {
-        if (isfinite(raw[i]))
-            lowest = min(lowest, raw[i]);
-    }
-    if (lowest < -3.0f)
-        return RtaFormat::Db;
-    return lowest < 0.0f ? RtaFormat::Db96 : RtaFormat::Linear;
+    if (source == 0)
+        return outAddress + band;
+    return outAddress + NUM_RTA_BANDS + 3 * band + (source == 1 ? 0 : 2);
 }
 
-static float rtaToDb(float raw, RtaFormat format)
+float GlobalData::Meter::readRawPost(uint8_t band, uint8_t side, uint8_t source)
 {
-    float db = raw;
-    if (format == RtaFormat::Db96)
-        db = raw * 96.0f;
-    else if (format == RtaFormat::Linear)
-        db = raw > 0.0f ? 10.0f * log10f(raw) : RTA_DB_MIN;
-    return isfinite(db) ? constrain(db, RTA_DB_MIN, RTA_DB_MAX) : RTA_DB_MIN;
+    return dspReadRegister(rtaAddress(side == 0 ? dspAdressRtaPostL : dspAdressRtaPostR, band, source));
 }
 
+// Bandpegel der 4 Diagnose-Blöcke lesen (Rohwerte, ohne Umrechnung)
 void GlobalData::Meter::updateRtaValues()
 {
     const uint16_t addresses[4] = {dspAdressRtaPreL, dspAdressRtaPreR, dspAdressRtaPostL, dspAdressRtaPostR};
-    float *targets[4] = {rtaPreL, rtaPreR, rtaPostL, rtaPostR};
-    float raw[4 * NUM_RTA_BANDS];
-    for (uint8_t i = 0; i < 4 * NUM_RTA_BANDS; i++)
+    for (uint8_t block = 0; block < 4; block++)
     {
-        raw[i] = dspReadRegister(addresses[i / NUM_RTA_BANDS] + i % NUM_RTA_BANDS);
-    }
-
-    const RtaFormat format = detectRtaFormat(raw, 4 * NUM_RTA_BANDS);
-    static RtaFormat lastFormat = RtaFormat::Unknown;
-    if (format != lastFormat)
-    {
-        lastFormat = format;
-        Serial.printf("[Diagnose] Format der Bandpegel: %s (Band 1 links vorher: roh %.4f = %.1f dBFS)\n",
-                      format == RtaFormat::Db96 ? "dB/96" : (format == RtaFormat::Db ? "dB" : "linear"),
-                      raw[0], rtaToDb(raw[0], format));
-    }
-    for (uint8_t i = 0; i < 4 * NUM_RTA_BANDS; i++)
-    {
-        targets[i / NUM_RTA_BANDS][i % NUM_RTA_BANDS] = rtaToDb(raw[i], format);
+        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+        {
+            rtaRaw[block][band] = dspReadRawRegister(rtaAddress(addresses[block], band, rtaScale.source));
+        }
     }
 }
 
@@ -229,16 +195,11 @@ void GlobalData::Meter::refresh()
     updateRtaValues();
 }
 
-// Wert in 0,1 dB als int16 little-endian; nicht endlich -> -32768 (kein Wert)
-static void putDb10(uint8_t *&p, float db)
+// Ganzzahl little-endian anhängen
+static void putInt(uint8_t *&p, int32_t value, uint8_t bytes)
 {
-    int16_t value = -32768;
-    if (isfinite(db))
-    {
-        value = (int16_t)constrain(lroundf(db * 10.0f), -32767L, 32767L);
-    }
-    *p++ = (uint8_t)(value & 0xFF);
-    *p++ = (uint8_t)((value >> 8) & 0xFF);
+    for (uint8_t i = 0; i < bytes; i++)
+        *p++ = (uint8_t)((uint32_t)value >> (8 * i));
 }
 
 size_t GlobalData::Meter::getBinary(uint8_t *buffer, size_t capacity)
@@ -248,17 +209,16 @@ size_t GlobalData::Meter::getBinary(uint8_t *buffer, size_t capacity)
         return 0;
     }
     uint8_t *p = buffer;
-    *p++ = 1; // Version
-    putDb10(p, MeterLdB);
-    putDb10(p, MeterRdB);
-    putDb10(p, globalData->getGainPrePtr()->getGaindB());
-    putDb10(p, globalData->getGainPostPtr()->getGaindB());
-    const float *blocks[4] = {rtaPreL, rtaPreR, rtaPostL, rtaPostR};
-    for (const float *block : blocks)
+    *p++ = 2; // Version
+    putInt(p, lroundf(globalData->getGainPrePtr()->getGaindB() * 10.0f), 2);
+    putInt(p, lroundf(globalData->getGainPostPtr()->getGaindB() * 10.0f), 2);
+    putInt(p, meterRaw[0], 4);
+    putInt(p, meterRaw[1], 4);
+    for (const auto &block : rtaRaw)
     {
-        for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+        for (const int32_t value : block)
         {
-            putDb10(p, block[band]);
+            putInt(p, value, 4);
         }
     }
     return p - buffer;

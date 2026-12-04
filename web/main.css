@@ -1275,6 +1275,41 @@ input:checked + .slider:before {
     margin: 0;
 }
 
+.rta-scale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 8px;
+}
+
+.rta-scale .status {
+    margin: 0;
+}
+
+/* Alle Rohwerte aus dem DSP */
+.raw-area {
+    margin-top: 8px;
+}
+
+.raw-area summary {
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* 4 Zahlen mit 8 Nachkommastellen müssen auf ein Handy passen */
+.cal-table.raw-table th,
+.cal-table.raw-table td {
+    padding: 4px 2px;
+    font-size: 11px;
+    letter-spacing: -0.2px;
+}
+
+.cal-table.raw-table tbody tr:last-child td {
+    font-weight: 400;
+}
+
 /* Nutzen der Hörhilfe */
 .benefit {
     margin: 12px 0 4px;

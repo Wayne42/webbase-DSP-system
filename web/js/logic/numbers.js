@@ -19,6 +19,11 @@ export function formatDe(value, digits = 1) {
     return value.toFixed(digits).replace('.', ',').replace('-', '−');
 }
 
+// Rohwert aus dem DSP (8.24 Festkomma): kleine Werte mit allen Stellen
+export function formatRaw(value) {
+    return formatDe(value, Math.abs(value) < 0.01 ? 8 : 5);
+}
+
 // Ohne überflüssige Nullen: 2 -> "2", 2.5 -> "2,5" (für Eingabefelder)
 export function formatCompact(value) {
     return `${Number(value.toFixed(1))}`.replace('.', ',');

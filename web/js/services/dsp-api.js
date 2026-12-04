@@ -4,7 +4,7 @@
 // Jede Funktion liefert ein Promise mit dem Antworttext des ESP32 (bzw. den Einstellungen).
 // -------------------------------------
 
-const numberList = values => values.map(value => value.toFixed(1)).join(',');
+const numberList = (values, digits = 1) => values.map(value => value.toFixed(digits)).join(',');
 
 export function createDspApi(transport) {
     const send = async (path, args) => (await transport.request(path, args)).text || '';
@@ -70,10 +70,18 @@ export function createDspApi(transport) {
                 valid: 1, offset: Number(offset.toFixed(1)),
                 ...(table && {
                     level: table.level.toFixed(1), mic: table.mic.toFixed(1), micOffset: table.micOffset.toFixed(1),
-                    bandLevels: numberList(table.bandLevels), bandMics: numberList(table.bandMics)
+                    bandLevels: numberList(table.bandLevels), bandMics: numberList(table.bandMics),
+                    ...(table.bandRaws.length && { bandRaws: numberList(table.bandRaws, 8) })
                 })
             });
         },
+
+        // Pegel-Abgleich: { meterL, meterR, out: [L, R], rms: [L, R], held: [L, R] } eines Bands am Ausgang
+        async readRawLevels(band) {
+            return (await transport.request('/rtaRaw', { band })).json;
+        },
+        setRtaScale: ({ source, logarithmic, scale, offset }) =>
+            send('/rtaScale', { source, log: logarithmic ? 1 : 0, scale: scale.toFixed(4), offset: offset.toFixed(3) }),
 
         // Hörschwelle je Band in dB SPL (für die Diagnose)
         setHearing: thresholds => send('/hearing', { thresholds: numberList(thresholds) })

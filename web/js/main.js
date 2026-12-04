@@ -13,6 +13,7 @@
 import { TEST_BANDS } from './config.js';
 import { normalizeCalibration } from './logic/calibration.js';
 import { createBleTransport } from './services/ble-transport.js';
+import { calibrateLevels } from './services/level-calibration.js';
 import { createDspApi } from './services/dsp-api.js';
 import { createStore } from './state/store.js';
 import { PREF_KEYS, preferences } from './state/preferences.js';
@@ -21,6 +22,7 @@ import { meanPowerDb, dbToPower, sumLevelsDb } from './logic/levels.js';
 import { initConnection } from './ui/connection.js';
 import { initMeter } from './ui/meter.js';
 import { initGains } from './ui/gains.js';
+import { addLevels, normalizeRtaScale } from './logic/level-fit.js';
 import { initFilters } from './ui/filters.js';
 import { initLimiter } from './ui/limiter.js';
 import { initMute, initSystem } from './ui/mute-and-system.js';
@@ -44,6 +46,7 @@ const store = createStore({
     loadError: null,
     calibration: normalizeCalibration(null),
     hearing: null,
+    rtaScale: null,
     diagBypass: { ...NO_BYPASS },
     rtaFreqs: null,
     liveMeter: preferences.get(PREF_KEYS.liveMeter, false) === true,
@@ -55,6 +58,7 @@ const store = createStore({
 // -------------------------------------
 // Aktionen, die mehrere Teile betreffen
 // -------------------------------------
+const withLevels = data => addLevels(data, store.get().rtaScale); // Rohwerte behalten, dBFS ergänzen
 let meterWatchers = 0; // wie viele Schritte gerade Messwerte brauchen
 const actions = {
     isConnected: () => transport.isReady(),
@@ -70,6 +74,7 @@ const actions = {
                 settings,
                 muted: settings.mute === 0, // 0 = stumm
                 calibration: normalizeCalibration(settings.calibration),
+                rtaScale: normalizeRtaScale(settings.rtaScale),
                 hearing: Array.isArray(settings.hearing) && settings.hearing.length === TEST_BANDS.length ? settings.hearing : null,
                 diagBypass: { ...NO_BYPASS, ...settings.diagBypass },
                 rtaFreqs: settings.rtaFreqs || null
@@ -99,7 +104,8 @@ const actions = {
     },
 
     // Messwerte vorübergehend abonnieren, unabhängig vom Schalter "Live-Messwerte". Liefert eine Stopp-Funktion.
-    watchMeter(handler) {
+    watchMeter(onLevels) {
+        const handler = data => onLevels(withLevels(data));
         transport.onMeter(handler);
         meterWatchers++;
         transport.setMeterEnabled(true);
@@ -111,6 +117,15 @@ const actions = {
             meterWatchers--;
             if (meterWatchers === 0) transport.setMeterEnabled(store.get().liveMeter);
         };
+    },
+
+    stopTestSignal: () => api.stopTestSignal().catch(() => {}), // Verbindung weg: der ESP32 schaltet selbst ab
+
+    // Pegel-Abgleich der Diagnose (spielt leise Töne über den DSP); optionen wie in services/level-calibration.js
+    async calibrateLevels(options = {}) {
+        const fit = await calibrateLevels({ api, ...options });
+        if (fit) store.set({ rtaScale: fit });
+        return fit;
     },
 
     // Mittlerer Ausgangspegel L+R (dBFS) über seconds Sekunden, null ohne Messwerte.
@@ -129,7 +144,7 @@ const actions = {
 // -------------------------------------
 transport.onStatus(connection => store.set({ connection }));
 transport.onReady(actions.loadSettings); // auch nach jedem Wiederverbinden
-transport.onMeter(meter => { if (store.get().liveMeter) store.set({ meter }); });
+transport.onMeter(data => { if (store.get().liveMeter) store.set({ meter: withLevels(data) }); });
 transport.setMeterEnabled(store.get().liveMeter);
 
 // -------------------------------------

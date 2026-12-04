@@ -6,21 +6,23 @@
 // -------------------------------------
 
 import { CALIBRATION, TEST_BANDS } from '../config.js';
+import { dbToPower } from './levels.js';
 import { clamp } from './numbers.js';
 
-// Messtabelle: { level, mic, micOffset, bandLevels, bandMics }
+// Messtabelle: { level, mic, micOffset, bandLevels, bandMics, bandRaws }
 //   level / bandLevels: Ausgangspegel im DSP (gesamt L+R / je Band wie in der Diagnose) in dBFS
+//   bandRaws:           dabei der Rohwert der Diagnose (Mittel L/R), nur zur Anzeige; fehlt bei älteren Messungen
 //   mic / bandMics:     dabei am Mikrofon in dBFS; dB SPL = Mikrofon + micOffset
 
 // Kalibrierung vom ESP32 ({ valid, offset, level, ... }) -> { valid, offset, table }
 export function normalizeCalibration(raw) {
     if (!raw || !raw.valid) return { valid: false, offset: 0, table: null };
     const isBands = values => Array.isArray(values) && values.length === TEST_BANDS.length;
-    const { level, mic, micOffset, bandLevels, bandMics } = raw;
+    const { level, mic, micOffset, bandLevels, bandMics, bandRaws } = raw;
     return {
         valid: true,
         offset: Number(raw.offset) || 0,
-        table: isBands(bandLevels) && isBands(bandMics) ? { level, mic, micOffset, bandLevels, bandMics } : null
+        table: isBands(bandLevels) && isBands(bandMics) ? { level, mic, micOffset, bandLevels, bandMics, bandRaws: isBands(bandRaws) ? bandRaws : [] } : null
     };
 }
 
@@ -31,13 +33,13 @@ export function bandOffsets(calibration) {
 }
 
 // Zeilen für die Anzeige: erst die Bänder, dann gesamt. Während der Messung fehlende Werte sind undefined.
-export function calibrationRows({ level, mic, micOffset, bandLevels, bandMics }, hearing = null) {
-    const row = (freq, dsp, microphone, threshold) => ({
-        freq, level: dsp, mic: microphone, spl: microphone + micOffset, offset: microphone + micOffset - dsp, threshold
+export function calibrationRows({ level, mic, micOffset, bandLevels, bandMics, bandRaws = [] }, hearing = null) {
+    const row = (freq, raw, dsp, microphone, threshold) => ({
+        freq, raw, level: dsp, mic: microphone, spl: microphone + micOffset, offset: microphone + micOffset - dsp, threshold
     });
     return [
-        ...TEST_BANDS.map(({ freq }, i) => row(freq, bandLevels[i], bandMics[i], hearing ? hearing[i] : undefined)),
-        row(null, level, mic)
+        ...TEST_BANDS.map(({ freq }, i) => row(freq, bandRaws[i], bandLevels[i], bandMics[i], hearing ? hearing[i] : undefined)),
+        row(null, dbToPower(level), level, mic) // der Ausgangspegel liegt im DSP als Leistung vor (hier L + R)
     ];
 }
 

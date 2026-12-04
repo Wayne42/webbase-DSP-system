@@ -433,7 +433,7 @@ void dspWriteSafeloadAdressRegister(uint16_t addressRegister)
 }
 
 // Read from DSP register
-float dspReadRegister(uint16_t const address)
+fixed_8_24 dspReadRawRegister(uint16_t const address)
 {
     // initialize Arrays
     uint8_t devAddressRead = DSP_ADDR_READ;   // Write Mode Device Address to DSP for Read or Write Mode
@@ -490,7 +490,12 @@ float dspReadRegister(uint16_t const address)
 
     // Serial.println(fixed_8_24_to_float(data_8_24));
 
-    return (fixed8_24ToFloat(data_8_24)); // Convert to Float and return
+    return data_8_24;
+}
+
+float dspReadRegister(uint16_t const address)
+{
+    return fixed8_24ToFloat(dspReadRawRegister(address));
 }
 // Convert float to 8.24 Format
 fixed_8_24 floatToFixed8_24(float value)

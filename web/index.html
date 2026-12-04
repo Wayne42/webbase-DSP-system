@@ -85,11 +85,13 @@
                         <span id="signalLedL" class="led"></span>
                         <span class="led-label">L</span>
                         <span id="channelSignalLedL" class="led-value">–</span>
+                        <span id="rawLedL" class="led-value"></span>
                     </div>
                     <div class="led-unit">
                         <span id="signalLedR" class="led"></span>
                         <span class="led-label">R</span>
                         <span id="channelSignalLedR" class="led-value">–</span>
+                        <span id="rawLedR" class="led-value"></span>
                     </div>
                 </div>
                 <p class="meter-spl" id="meterSpl"></p>
@@ -275,7 +277,8 @@
                 </div>
                 <div class="rta-units">
                     <div class="rta-channel" role="group" aria-label="Einheit">
-                        <button class="toggle-btn" data-unit="dbfs" aria-pressed="true">dBFS (digital)</button>
+                        <button class="toggle-btn" data-unit="raw" aria-pressed="true">Rohwert</button>
+                        <button class="toggle-btn" data-unit="dbfs" aria-pressed="false">dBFS</button>
                         <button class="toggle-btn" data-unit="spl" aria-pressed="false">dB am Hörplatz</button>
                     </div>
                     <span id="rtaUnitMissing" class="hint">Für „dB am Hörplatz“ zuerst unter „Kalibrierung &amp; Hörtest“ einmessen.</span>
@@ -290,6 +293,19 @@
                 <div class="rta-chart live-chart" id="rtaChart"></div>
                 <p id="rtaStatus" class="status"></p>
                 <p id="rtaFreqInfo" class="status"></p>
+                <details class="raw-area" open>
+                    <summary>Alle Rohwerte aus dem DSP (<span id="rawSource">_RTA_Out</span>)</summary>
+                    <div class="cal-table-wrap">
+                        <table class="cal-table raw-table">
+                            <thead><tr><th>Band</th><th>vorher<small>L</small></th><th>vorher<small>R</small></th><th>nachher<small>L</small></th><th>nachher<small>R</small></th></tr></thead>
+                            <tbody id="rawTable"></tbody>
+                        </table>
+                    </div>
+                </details>
+                <div class="rta-scale">
+                    <p id="rtaScaleStatus" class="status"></p>
+                    <button id="rtaScaleStart" type="button" class="toggle-btn" title="Spielt etwa 10 Sekunden lang leise Töne über den DSP">Pegel abgleichen (10 s)</button>
+                </div>
                 <!-- Nutzen der Hörhilfe, nur bei "dB am Hörplatz" (Rechnung: js/logic/benefit.js) -->
                 <div id="benefitArea" class="benefit" hidden>
                     <h3>Was bringt die Hörhilfe gerade?</h3>
@@ -513,7 +529,7 @@
                 </div>
                 <div id="fitLoudRun" hidden>
                     <div id="fitLoudPanel"></div>
-                    <h3>Live aus dem DSP: Ausgangspegel in dBFS</h3>
+                    <h3>Live aus dem DSP: Ausgang (Rohwerte)</h3>
                     <div id="fitLoudChart" class="rta-chart live-chart"></div>
                 </div>
                 <button id="fitLoudCancel" class="link-btn fit-link" hidden>Abbrechen</button>
@@ -524,7 +540,7 @@
                 <h2>Wie stark rauscht deine Anlage?</h2>
                 <p><strong>Pausiere die Musik</strong>, lass aber alles eingeschaltet und angeschlossen. Der DSP misst, welches
                     Rauschen noch ankommt. Das darf der Expander später leiser machen.</p>
-                <h3>Live aus dem DSP: Eingangspegel in dBFS</h3>
+                <h3>Live aus dem DSP: Eingang (Rohwerte)</h3>
                 <div id="fitHissChart" class="rta-chart live-chart"></div>
                 <p id="fitHissText" class="fit-bar-text" aria-live="polite"></p>
                 <button id="fitHissNext" class="btn fit-main-btn" hidden>Weiter</button>
@@ -571,7 +587,7 @@
                 </div>
 
                 <div id="fitLiveArea">
-                    <h3>Live aus dem DSP: Pegel in dBFS</h3>
+                    <h3>Live aus dem DSP: Rohwerte</h3>
                     <div class="rta-legend">
                         <span><i class="rta-dot rta-dot-pre"></i>vorher (Eingang)</span>
                         <span><i class="rta-dot rta-dot-post"></i>nachher (Ausgang)</span>

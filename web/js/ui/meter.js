@@ -3,13 +3,14 @@
 // -------------------------------------
 
 import { $ } from './dom.js';
+import { formatRaw } from '../logic/numbers.js';
 import { dbfsToSpl, ledColor, sumLevelsDb } from '../logic/levels.js';
 
 export function initMeter({ store, actions }) {
     const liveSwitch = $('liveMeter');
     const channels = [
-        { key: 'Left', text: $('channelSignalLedL'), led: $('signalLedL') },
-        { key: 'Right', text: $('channelSignalLedR'), led: $('signalLedR') }
+        { key: 'Left', text: $('channelSignalLedL'), raw: $('rawLedL'), led: $('signalLedL') },
+        { key: 'Right', text: $('channelSignalLedR'), raw: $('rawLedR'), led: $('signalLedR') }
     ];
     const splText = $('meterSpl');
 
@@ -26,11 +27,14 @@ export function initMeter({ store, actions }) {
         $('liveMeterHint').hidden = liveMeter;
 
         if (!liveMeter || !meter) {
-            channels.forEach(({ text, led }) => { text.textContent = '–'; led.className = 'led'; });
+            channels.forEach(({ text, raw, led }) => { text.textContent = '–'; raw.textContent = ''; led.className = 'led'; });
             splText.textContent = '';
             return;
         }
-        channels.forEach(channel => showLevel(channel, Number(meter[channel.key])));
+        channels.forEach(channel => {
+            showLevel(channel, Number(meter[channel.key]));
+            channel.raw.textContent = `roh ${formatRaw(meter.raw[channel.key])}`;
+        });
         const spl = dbfsToSpl(sumLevelsDb(meter.Left, meter.Right), calibration);
         splText.textContent = spl === null ? '' : `Am Hörplatz ≈ ${Math.round(spl)} dB SPL (L+R)`;
     }

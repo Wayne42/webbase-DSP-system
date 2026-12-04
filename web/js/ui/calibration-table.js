@@ -1,12 +1,13 @@
 // -------------------------------------
-// Darstellung: Messtabelle (dBFS im DSP <-> dBFS am Mikrofon <-> dB am Hörplatz), beim Einmessen und in der Diagnose
+// Darstellung: Messtabelle (Rohwert und dBFS im DSP <-> dBFS am Mikrofon <-> dB am Hörplatz), beim Einmessen und in der Diagnose
 // -------------------------------------
 
 import { calibrationRows } from '../logic/calibration.js';
-import { formatDe, formatFreq } from '../logic/numbers.js';
+import { formatDe, formatFreq, formatRaw } from '../logic/numbers.js';
 
 const COLUMNS = [
     { title: 'Band', value: row => (row.freq === null ? 'gesamt' : formatFreq(row.freq)) },
+    { title: 'DSP', unit: 'Rohwert', value: row => (Number.isFinite(row.raw) ? formatRaw(row.raw) : '–') },
     { title: 'DSP', unit: 'dBFS', value: row => format(row.level) },
     { title: 'Mikrofon', unit: 'dBFS', value: row => format(row.mic) },
     { title: 'Hörplatz', unit: 'dB', value: row => format(row.spl) },
@@ -26,7 +27,7 @@ function cell(tag, text, unit = '') {
     return element;
 }
 
-// table: { level, mic, micOffset, bandLevels, bandMics } (Werte dürfen während der Messung fehlen) oder null
+// table: wie in logic/calibration.js (Werte dürfen während der Messung fehlen) oder null
 // hearing: Hörschwelle je Band in dB SPL oder null (dann ohne diese Spalte)
 export function renderCalibrationTable(container, table, hearing = null) {
     container.hidden = !table;

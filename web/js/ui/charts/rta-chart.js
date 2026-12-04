@@ -1,5 +1,5 @@
 // -------------------------------------
-// Diagramm der Diagnose: Pegel pro Band vorher (helle Linie) und nachher (dunkle Linie) in dBFS,
+// Diagramm der Diagnose: Pegel pro Band vorher (helle Linie) und nachher (dunkle Linie) in dB oder als Rohwert,
 // darunter je Band die Änderung in dB.
 // Aussehen: Farben in main.css (#sectionRta: --rta-pre, --rta-post), Größen hier.
 // -------------------------------------
@@ -22,7 +22,7 @@ export function createRtaChart({ container, onHover, onLeave }) {
     const y = v => PAD.top + (range.max - Math.max(range.min, Math.min(range.max, v))) / (range.max - range.min) * plotH;
 
     const svg = svgEl('svg', {
-        viewBox: `0 0 ${SIZE.width} ${SIZE.height}`, role: 'img', 'aria-label': 'Pegel pro Band vorher und nachher in dBFS'
+        viewBox: `0 0 ${SIZE.width} ${SIZE.height}`, role: 'img', 'aria-label': 'Pegel pro Band vorher und nachher'
     });
     const columns = bands.map(i => svgEl('rect', { class: 'rta-column', x: PAD.left + i * bandW + 2, y: PAD.top, width: bandW - 4, height: plotH, rx: 6 }, svg));
     const grid = svgEl('g', {}, svg);
@@ -46,9 +46,14 @@ export function createRtaChart({ container, onHover, onLeave }) {
 
     function drawGrid() {
         grid.replaceChildren();
-        for (let v = range.min; v <= range.max; v += range.step) {
-            svgEl('line', { class: v === range.min ? 'axis' : 'grid', x1: PAD.left, x2: SIZE.width - PAD.right, y1: y(v), y2: y(v) }, grid);
-            svgEl('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, grid).textContent = String(v).replace('-', '−');
+        const { min, max, step } = range;
+        const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); // glatte Schritte brauchen nicht mehr Stellen
+        const label = v => (digits > 4 ? v.toExponential(1).replace('.', ',').replace(/-/g, '−') : formatDe(v, digits));
+        const count = Math.round((max - min) / step);
+        for (let i = 0; i <= count; i++) {
+            const v = i === 0 ? min : min + i * step;
+            svgEl('line', { class: i === 0 ? 'axis' : 'grid', x1: PAD.left, x2: SIZE.width - PAD.right, y1: y(v), y2: y(v) }, grid);
+            svgEl('text', { x: PAD.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, grid).textContent = label(Math.abs(v) < step / 1000 ? 0 : v);
         }
     }
 

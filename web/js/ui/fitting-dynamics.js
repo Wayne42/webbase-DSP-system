@@ -6,7 +6,8 @@
 import { FITTING, HISS_TEST, RTA_BAND_COUNT } from '../config.js';
 import { $ } from './dom.js';
 import { createSliderTest } from '../services/slider-test.js';
-import { averageBands, combineChannels } from '../logic/rta.js';
+import { dbToRaw } from '../logic/level-fit.js';
+import { averageBands, combineChannels, combineRaw } from '../logic/rta.js';
 import { loudRange, sumBandsDb } from '../logic/fitting.js';
 import { createLiveLevels } from './charts/live-levels.js';
 import { createSliderPanel } from './slider-panel.js';
@@ -17,7 +18,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // getRoom(), getThresholds(): Messwerte der früheren Schritte; watchMeter(handler): Messwerte abonnieren -> Stopp-Funktion
 // onLoud([{ level, atMax } je Kompressor-Band] | null), onHiss({ bands } | null): null = übersprungen
 export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, getRoom, getThresholds, onLoud, onHiss }) {
-    const createChart = id => createLiveLevels({ container: $(id), tooltip: $('fitTooltip'), card: $('fitCard') });
+    const createChart = id => createLiveLevels({ raw: true, container: $(id), tooltip: $('fitTooltip'), card: $('fitCard') });
     const loudChart = createChart('fitLoudChart');
     const hissChart = createChart('fitHissChart');
     store.subscribe(({ rtaFreqs }) => {
@@ -60,7 +61,7 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         panel.connect(test);
         loudChart.restart();
         // Nur der Ausgang: Am Eingang liegt während der Töne nichts Interessantes an
-        stopWatching = watchMeter(({ Rta }) => loudChart.update([], combineChannels(Rta.postL, Rta.postR)));
+        stopWatching = watchMeter(({ raw: { Rta } }) => loudChart.update([], combineRaw(Rta.postL, Rta.postR)));
         let result;
         try {
             result = await runTest(test, setLoudRunning);
@@ -82,16 +83,16 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         hissChart.setMarks(null);
         hissChart.restart();
         stop();
-        stopWatching = watchMeter(({ Rta }) => {
-            const input = combineChannels(Rta.preL, Rta.preR);
-            if (collected) collected.push(input);
-            hissChart.update(input, []);
+        stopWatching = watchMeter(({ Rta, raw }) => {
+            if (collected) collected.push(combineChannels(Rta.preL, Rta.preR));
+            hissChart.update(combineRaw(raw.Rta.preL, raw.Rta.preR), []);
         });
     }
     onClick('fitHissStart', async () => {
         $('fitHissNext').hidden = true;
         hissChart.setMarks(null);
         hissText.textContent = `Messung läuft, ${HISS_TEST.seconds} Sekunden …`;
+        if (!store.get().rtaScale) throw new Error('Die Pegel des DSP sind noch nicht abgeglichen. Bitte zuerst den Schritt „Messen“ wiederholen.');
         const samples = [];
         collected = samples;
         await sleep(HISS_TEST.seconds * 1000);
@@ -106,10 +107,10 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
             hissText.textContent = '';
             throw new Error('Am Eingang ist noch Musik oder ein anderes Signal. Bitte pausieren und noch einmal messen.');
         }
-        hiss = { bands };
+        hiss = { bands, scaled: true };
         hissChart.setMarks(FITTING.compBands.reduce((marks, { bands: indexes }) => {
             const limit = sumBandsDb(indexes.map(i => bands[i])) + FITTING.expAboveHissDb;
-            indexes.forEach(i => { marks[i] = limit > HISS_TEST.drawFromDb ? limit : null; });
+            indexes.forEach(i => { marks[i] = limit > HISS_TEST.drawFromDb ? dbToRaw(limit, store.get().rtaScale) : null; });
             return marks;
         }, Array(RTA_BAND_COUNT).fill(null)));
         hissText.textContent = 'Gemessen. Die gestrichelten Linien liegen knapp über dem Rauschen: Was darunter liegt, darf leiser werden.';

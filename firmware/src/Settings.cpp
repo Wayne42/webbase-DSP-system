@@ -24,11 +24,11 @@ static bool saveRequested = false;
 static uint32_t lastChangeMs = 0;
 static bool bootApplyDone = false;
 
-// Zahlenreihe <-> JSON, eine Nachkommastelle reicht
-static void addNumbers(JsonArray array, const float *values, size_t count)
+// Zahlenreihe <-> JSON, für dB reicht eine Nachkommastelle
+static void addNumbers(JsonArray array, const float *values, size_t count, uint8_t digits = 1)
 {
     for (size_t i = 0; i < count; i++)
-        array.add(serialized(String(values[i], 1)));
+        array.add(serialized(String(values[i], (unsigned int)digits)));
 }
 static bool readNumbers(JsonArrayConst array, float *values, size_t count)
 {
@@ -81,6 +81,14 @@ void settingsToJson(JsonDocument &doc)
         o["ratio"] = band.ratio;
     }
 
+    const GlobalData::RtaScale &rta = globalData->getMeterPtr()->getRtaScale();
+    JsonObject rtaScale = doc["rtaScale"].to<JsonObject>();
+    rtaScale["valid"] = rta.valid;
+    rtaScale["source"] = rta.source;
+    rtaScale["log"] = rta.logarithmic;
+    rtaScale["scale"] = rta.scale;
+    rtaScale["offset"] = rta.offsetDb;
+
     const GlobalData::Calibration &cal = globalData->getCalibration();
     JsonObject calibration = doc["calibration"].to<JsonObject>();
     calibration["valid"] = cal.valid;
@@ -92,6 +100,8 @@ void settingsToJson(JsonDocument &doc)
         calibration["micOffset"] = serialized(String(cal.micOffsetDb, 1));
         addNumbers(calibration["bandLevels"].to<JsonArray>(), cal.bandLevelsDb, NUM_RTA_BANDS);
         addNumbers(calibration["bandMics"].to<JsonArray>(), cal.bandMicsDb, NUM_RTA_BANDS);
+        if (cal.hasRaws)
+            addNumbers(calibration["bandRaws"].to<JsonArray>(), cal.bandRaws, NUM_RTA_BANDS, 8);
     }
 
     if (globalData->getHearing().valid)
@@ -149,6 +159,18 @@ static void settingsFromJson(const JsonDocument &doc)
         }
     }
 
+    JsonObjectConst rtaScale = doc["rtaScale"];
+    if (rtaScale["valid"] | false)
+    {
+        GlobalData::RtaScale rta;
+        rta.valid = true;
+        rta.source = min<int>(rtaScale["source"] | 0, 2);
+        rta.logarithmic = rtaScale["log"] | true;
+        rta.scale = rtaScale["scale"] | 96.0f;
+        rta.offsetDb = rtaScale["offset"] | 0.0f;
+        globalData->getMeterPtr()->setRtaScale(rta);
+    }
+
     JsonObjectConst calibration = doc["calibration"];
     if (!calibration.isNull())
     {
@@ -160,6 +182,7 @@ static void settingsFromJson(const JsonDocument &doc)
         cal.micOffsetDb = calibration["micOffset"] | 0.0f;
         cal.hasTable = readNumbers(calibration["bandLevels"], cal.bandLevelsDb, NUM_RTA_BANDS) &&
                        readNumbers(calibration["bandMics"], cal.bandMicsDb, NUM_RTA_BANDS);
+        cal.hasRaws = readNumbers(calibration["bandRaws"], cal.bandRaws, NUM_RTA_BANDS);
         globalData->setCalibration(cal);
     }
 

@@ -22,7 +22,7 @@ import { explainFitting } from './fitting-explanation.js';
 import { initDynamicsSteps } from './fitting-dynamics.js';
 import { initHearingStep } from './fitting-hearing.js';
 import { createLiveLevels } from './charts/live-levels.js';
-import { combineChannels } from '../logic/rta.js';
+import { combineRaw } from '../logic/rta.js';
 
 const STEP_NUMBERS = { fitPrepare: 1, fitVolume: 1, fitNoise: 2, fitMeasure: 3, fitTest: 4, fitLoud: 5, fitHiss: 6, fitResult: 7 };
 const MEASURE_STEPS = ['fitNoise', 'fitMeasure', 'fitTest', 'fitLoud', 'fitHiss']; // Reihenfolge
@@ -39,7 +39,8 @@ export function initFitting({ api, store, actions }) {
     let hearingResult = preferences.get(PREF_KEYS.fittingHearing, null); // { thresholds, repeatDiff, falseClicks }
     let noise = preferences.get(PREF_KEYS.fittingNoise, null) || (hearingResult && hearingResult.noise) || null; // { level, notHeard }
     let loud = preferences.get(PREF_KEYS.fittingLoud, null);             // { bands: [{ level, atMax }] } oder { skipped: true }
-    let hiss = preferences.get(PREF_KEYS.fittingHiss, null);             // { bands: [dBFS] } oder { skipped: true }
+    let hiss = preferences.get(PREF_KEYS.fittingHiss, null);             // { bands: [dBFS], scaled: true } oder { skipped: true }
+    if (hiss && hiss.bands && !hiss.scaled) hiss = null;                 // vor dem Pegel-Abgleich gemessen, Werte falsch
     // Schritte, die noch fehlen; beim Neubeginn alle
     const saved = { fitNoise: noise, fitMeasure: room, fitTest: hearingResult, fitLoud: loud, fitHiss: hiss };
     const openSteps = new Set(MEASURE_STEPS.filter(step => !saved[step]));
@@ -241,7 +242,7 @@ export function initFitting({ api, store, actions }) {
         const { table } = store.get().calibration;
         $('fitMeasureStart').textContent = 'Einmessen';
         renderCalibrationTable($('fitMeasureTable'), table); // letzte Messung, falls es eine gibt
-        setMeasureProgress(0, table ? 'Unten steht die letzte Messung. Neu messen dauert etwa 35 Sekunden.' : 'Dauert etwa 35 Sekunden.');
+        setMeasureProgress(0, table ? 'Unten steht die letzte Messung. Neu messen dauert etwa 45 Sekunden.' : 'Dauert etwa 45 Sekunden.');
     }
     onClick('fitMeasureStart', async () => {
         $('fitMeasureNext').hidden = true;
@@ -252,6 +253,7 @@ export function initFitting({ api, store, actions }) {
             await mic.start();
             const result = await measureRoom({
                 api, mic, micOffset, measureOutputLevel: actions.measureOutputLevel, watchMeter: actions.watchMeter,
+                calibrateLevels: actions.calibrateLevels,
                 onTable: table => renderCalibrationTable($('fitMeasureTable'), table),
                 onProgress: setMeasureProgress, isCancelled: () => cancelled
             });
@@ -262,7 +264,7 @@ export function initFitting({ api, store, actions }) {
             store.set({ calibration });
             room = values;
             preferences.set(PREF_KEYS.fittingRoom, room);
-            setMeasureProgress(1, 'Fertig. Die Tabelle ist auf dem ESP32 gespeichert und steht auch in der Diagnose.');
+            setMeasureProgress(1, table ? 'Fertig. Die Tabelle ist auf dem ESP32 gespeichert und steht auch in der Diagnose.' : 'Fertig. Die Tabelle wird nicht gespeichert, weil die Umrechnung in dBFS fehlt.');
             status(warnings.join(' '), 'warn');
             $('fitMeasureNext').textContent = warnings.length ? 'Trotzdem weiter' : 'Weiter';
             $('fitMeasureStart').textContent = 'Noch einmal messen';
@@ -347,7 +349,7 @@ export function initFitting({ api, store, actions }) {
 
     // --- 7 Ergebnis ---
     // Live-Diagramm vorher/nachher; abschaltbar, weil die laufende Abfrage ein leises Störgeräusch verursachen kann
-    const resultLevels = createLiveLevels({ container: $('fitLiveChart'), tooltip: $('fitTooltip'), card: $('fitCard') });
+    const resultLevels = createLiveLevels({ raw: true, container: $('fitLiveChart'), tooltip: $('fitTooltip'), card: $('fitCard') });
     store.subscribe(({ rtaFreqs }) => { if (rtaFreqs && rtaFreqs.preL) resultLevels.setFrequencies(rtaFreqs.preL); }, ['rtaFreqs']);
     let stopLive = null;
     function stopResultLive() {
@@ -361,8 +363,8 @@ export function initFitting({ api, store, actions }) {
         stopResultLive();
         if (!on) return;
         resultLevels.restart();
-        stopLive = actions.watchMeter(({ Rta }) =>
-            resultLevels.update(combineChannels(Rta.preL, Rta.preR), combineChannels(Rta.postL, Rta.postR), store.get().muted));
+        stopLive = actions.watchMeter(({ raw: { Rta } }) =>
+            resultLevels.update(combineRaw(Rta.preL, Rta.preR), combineRaw(Rta.postL, Rta.postR)));
     }
     $('fitLiveToggle').addEventListener('click', () => {
         preferences.set(PREF_KEYS.fittingLive, preferences.get(PREF_KEYS.fittingLive, true) === false);

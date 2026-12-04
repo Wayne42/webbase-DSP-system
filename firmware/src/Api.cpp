@@ -209,7 +209,7 @@ static bool parseNumbers(const String &text, float *values, size_t count, float 
 
 // valid (0/1), offset (dB): Kalibrierung aus der Mikrofon-Messung speichern bzw. löschen (valid = 0).
 // dB SPL am Hörplatz = Ausgangspegel in dBFS + offset
-// Optional die Messtabelle: level, mic, micOffset und je Band bandLevels, bandMics (Zahlen mit Komma getrennt)
+// Optional die Messtabelle: level, mic, micOffset und je Band bandLevels, bandMics, bandRaws (Zahlen mit Komma getrennt)
 static ApiResult apiCalibration(const ApiArgs &args)
 {
     if (!args.has("valid"))
@@ -232,6 +232,7 @@ static ApiResult apiCalibration(const ApiArgs &args)
                 !parseNumbers(args.get("bandMics"), cal.bandMicsDb, NUM_RTA_BANDS, -150, 20))
                 return badRequest("Messtabelle ungültig");
             cal.hasTable = true;
+            cal.hasRaws = args.has("bandRaws") && parseNumbers(args.get("bandRaws"), cal.bandRaws, NUM_RTA_BANDS, -128, 128);
         }
     }
     globalData->setCalibration(cal);
@@ -239,6 +240,61 @@ static ApiResult apiCalibration(const ApiArgs &args)
     if (!cal.valid)
         return ok("Kalibrierung gelöscht");
     return ok("Kalibrierung gespeichert: 0 dBFS = " + String(cal.offsetDb, 1) + " dB SPL");
+}
+
+// Pegel-Abgleich der Diagnose, Schritt 1: Speicherwerte eines Bands am Ausgang (band 0 ... NUM_RTA_BANDS-1),
+// dazu der Ausgangspegel. Je Wert [links, rechts]: out = _RTA_Out, rms = rmshi, held = held_db
+static ApiResult apiRtaRaw(const ApiArgs &args)
+{
+    const long band = args.get("band").toInt();
+    if (band < 0 || band >= NUM_RTA_BANDS)
+        return badRequest("band ungültig");
+    auto *meter = globalData->getMeterPtr();
+    meter->updateMeterValues();
+
+    JsonDocument doc;
+    // ohne Signal ist der Pegel -unendlich, das gibt es in JSON nicht
+    doc["meterL"] = isfinite(meter->getLdB()) ? meter->getLdB() : -150.0f;
+    doc["meterR"] = isfinite(meter->getRdB()) ? meter->getRdB() : -150.0f;
+    const char *names[3] = {"out", "rms", "held"};
+    for (uint8_t source = 0; source < 3; source++)
+    {
+        JsonArray values = doc[names[source]].to<JsonArray>();
+        for (uint8_t side = 0; side < 2; side++)
+            values.add(serialized(String(meter->readRawPost(band, side, source), 8)));
+    }
+    ApiResult result;
+    serializeJson(doc, result.body);
+    result.isJson = true;
+    return result;
+}
+
+// Schritt 2: Umrechnung speichern. source 0 ... 2, log 0/1, scale, offset (siehe GlobalData::RtaScale)
+static ApiResult apiRtaScale(const ApiArgs &args)
+{
+    GlobalData::RtaScale rta;
+    const long source = args.get("source").toInt();
+    rta.source = source;
+    rta.logarithmic = args.get("log").toInt() == 1;
+    if (!args.has("source") || source < 0 || source > 2 ||
+        !parseNumbers(args.get("scale"), &rta.scale, 1, -100000, 100000) || rta.scale == 0.0f ||
+        !parseNumbers(args.get("offset"), &rta.offsetDb, 1, -1000, 1000))
+        return badRequest("Umrechnung ungültig");
+    rta.valid = true;
+
+    // Andere Umrechnung als bisher: Die Bandpegel in der Messtabelle vom Einmessen sind dann falsch
+    const GlobalData::RtaScale &old = globalData->getMeterPtr()->getRtaScale();
+    const bool same = old.valid && old.source == rta.source && old.logarithmic == rta.logarithmic &&
+                      fabsf(old.scale - rta.scale) < 0.05f * fabsf(old.scale) && fabsf(old.offsetDb - rta.offsetDb) < 2.0f;
+    if (!same)
+    {
+        GlobalData::Calibration cal = globalData->getCalibration();
+        cal.hasTable = false;
+        globalData->setCalibration(cal);
+    }
+    globalData->getMeterPtr()->setRtaScale(rta);
+    settingsMarkChanged();
+    return ok("Pegel der Diagnose abgeglichen");
 }
 
 // thresholds: Hörschwelle je Band der Diagnose in dB SPL (Zahlen mit Komma getrennt), nur für die Anzeige
@@ -409,6 +465,10 @@ ApiResult apiHandle(const String &path, const ApiArgs &args)
     }
     if (path == "/calibration")
         return apiCalibration(args);
+    if (path == "/rtaRaw")
+        return apiRtaRaw(args);
+    if (path == "/rtaScale")
+        return apiRtaScale(args);
     if (path == "/hearing")
         return apiHearing(args);
     if (path == "/diagBypass")

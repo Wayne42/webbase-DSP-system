@@ -38,10 +38,12 @@ export const RTA_BAND_COUNT = 7;
 // Nur Ersatz, bis die Frequenzen aus dem DSP gelesen sind (Stand Export 03.12.2026)
 export const RTA_DEFAULT_FREQUENCIES = [250, 500, 1000, 2000, 4000, 6000, 8000];
 export const RTA_SILENCE_DB = -90;   // leiser gilt als Stille und wird nicht gezeichnet
+export const RTA_MAX_VALID_DB = 3;    // darüber stimmt die Umrechnung in dBFS nicht (0 ist das Maximum, etwas Messfehler erlaubt)
 export const RTA_SMOOTHING = 0.3;    // Anteil der neuen Messung (alle 250 ms), kleiner = ruhiger
 // y-Achse passt sich den Werten an
 export const RTA_RANGE = {
     initial: { min: -80, max: 0, step: 10 },
+    initialRaw: { min: 0, max: 1, step: 0.2 }, // Rohwerte
     marginDb: 3,       // Rand über und unter den Werten
     minSpanDb: 20,     // nie enger als so, sonst sieht jedes Wackeln riesig aus
     shrinkDb: 10,      // erst enger, wenn so viel gespart wird ...
@@ -158,6 +160,19 @@ export const FITTING = {
     expAboveHissDb: 8,       // Expander: so weit über dem gemessenen Grundrauschen, aber höchstens ...
     expBelowSpeechDb: 25,    // ... so weit unter normaler Sprache ...
     expBelowQuietDb: 10      // ... und unter den leisen Stellen, die der PreGain hörbar machen soll
+};
+
+// Pegel-Abgleich der Diagnose: Töne mit bekanntem Pegel (logic/level-fit.js)
+export const LEVEL_FIT = {
+    band: 2,               // 1 kHz
+    topDb: -25,            // lautester Ton (Spitze in dBFS)
+    stepDb: 8,
+    steps: 4,
+    minPoints: 3,
+    settleMs: 900,         // Einblenden und Einschwingen der Pegelmessung
+    reads: 3,
+    maxErrorDb: 1.5,       // so genau muss die Umrechnung alle Töne treffen
+    maxMeterErrorDb: 3     // so weit darf der Ausgangspegel vom bekannten Pegel abweichen
 };
 
 // Nutzen der Hörhilfe in der Diagnose (logic/benefit.js)

@@ -128,6 +128,7 @@ void dspWriteRegisterFixPoint(uint16_t const address, uint32_t const data);
 void dspWriteSafeloadAdressRegister(uint16_t addressRegister);
 void dspInitForSPI();
 float dspReadRegister(uint16_t const address);
+fixed_8_24 dspReadRawRegister(uint16_t const address); // Speicherwert unverändert (8.24 Festkomma)
 fixed_8_24 floatToFixed8_24(float value);
 float fixed8_24ToFloat(fixed_8_24 num);
 float mapFrequenz(float freq);

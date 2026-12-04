@@ -30,7 +30,7 @@
 // PIN ändern: hier oder per build_flags = -DBLE_PASSKEY=123456 in platformio.ini.
 // BLE_REQUIRE_PAIRING 0 schaltet die Kopplung ab (nur zum Testen!).
 #ifndef BLE_PASSKEY
-#define BLE_PASSKEY 246813
+#define BLE_PASSKEY 000000
 #endif
 #ifndef BLE_REQUIRE_PAIRING
 #define BLE_REQUIRE_PAIRING 1

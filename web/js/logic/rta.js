@@ -25,6 +25,12 @@ export function computeRows(pre, post, previous = null, muted = false, smoothing
 // Mittel aus linkem und rechtem Kanal je Band (dBFS)
 export const combineChannels = (left, right) => left.map((value, i) => meanPowerDb([dbToPower(value), dbToPower(right[i])]));
 
+// Das Gleiche für Rohwerte: einfacher Mittelwert, ohne Umrechnung
+export const combineRaw = (left, right) => left.map((value, i) => (value + right[i]) / 2);
+
+// Rohwerte -> Zeilen wie computeRows(), aber unverändert: nicht geglättet, keine Stille-Grenze, keine Änderung in dB
+export const rawRows = (pre, post) => Array.from({ length: RTA_BAND_COUNT }, (_, i) => ({ pre: pre[i] ?? null, post: post[i] ?? null, diff: null }));
+
 // Mittlere Leistung je Band über mehrere Messungen [[dBFS je Band], ...]
 export const averageBands = samples => samples[0].map((_, i) => meanPowerDb(samples.map(sample => dbToPower(sample[i]))));
 
@@ -44,16 +50,28 @@ export function fitRange(rows, marks = null) {
     return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step };
 }
 
+// Passender Bereich für Rohwerte: Das Format ist unbekannt, deshalb richtet er sich nur nach den Werten
+export function fitRawRange(rows, marks = null) {
+    const values = [...rows.flatMap(row => [row.pre, row.post]), ...(marks || [])].filter(value => value !== null);
+    if (values.length === 0) return null;
+    const min = Math.min(...values), max = Math.max(...values);
+    const span = Math.max(max - min, Math.abs(max) * 0.05, 1e-6);
+    const magnitude = 10 ** Math.floor(Math.log10(span / 4));
+    const step = [1, 2, 5, 10].map(factor => factor * magnitude).find(value => value >= span / 4);
+    return { min: Math.floor(min / step) * step, max: (Math.floor(max / step) + 1) * step, step };
+}
+
 // Achsenbereich, der nicht bei jeder Messung springt: sofort größer, aber erst enger, wenn es eine Weile passt
-export function createAutoRange() {
+// raw: Rohwerte statt dB
+export function createAutoRange(raw = false) {
     let range = null; // erst mit den ersten Werten festlegen
     let tooWide = 0; // Messungen in Folge, für die ein engerer Bereich reichen würde
     return (rows, marks = null) => {
-        const wanted = fitRange(rows, marks);
-        if (!wanted) return range || RTA_RANGE.initial;
+        const wanted = raw ? fitRawRange(rows, marks) : fitRange(rows, marks);
+        if (!wanted) return range || (raw ? RTA_RANGE.initialRaw : RTA_RANGE.initial);
         if (!range) range = wanted;
         const fits = wanted.min >= range.min && wanted.max <= range.max;
-        const muchSmaller = (range.max - range.min) - (wanted.max - wanted.min) >= RTA_RANGE.shrinkDb;
+        const muchSmaller = (range.max - range.min) - (wanted.max - wanted.min) >= (raw ? (range.max - range.min) / 2 : RTA_RANGE.shrinkDb);
         tooWide = fits && muchSmaller ? tooWide + 1 : 0;
         if (!fits || tooWide >= RTA_RANGE.shrinkAfter) {
             range = wanted;
