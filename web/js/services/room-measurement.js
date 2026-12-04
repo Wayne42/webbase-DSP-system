@@ -65,6 +65,7 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, wat
         const meterDiffs = []; // Bandpegel - Ausgangspegel: müssen bei einem schmalen Ton etwa gleich sein
         const bandOffsets = [];
         const noisyBands = [];
+        const droppingBands = [];
         let clipped = total.peak > 0.98;
         for (let i = 0; i < TEST_BANDS.length; i++) {
             const { freq } = TEST_BANDS[i];
@@ -83,6 +84,7 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, wat
             meterDiffs.push(table.bandLevels[i] - meanPowerDb(samples.map(sample => dbToPower(sample.total))));
             onTable(table);
             if (!(result.bands[i] - ambient.bands[i] >= CALIBRATION.minDistanceDb)) noisyBands.push(formatFreq(freq));
+            if (result.drops[i] > CALIBRATION.maxDropDb) droppingBands.push(formatFreq(freq));
             clipped = clipped || result.peak > 0.98;
             // Versatz je Band, bezogen auf den eingestellten Pegel: Der Hörtest stellt dieselben Töne genauso ein, dann passt es zusammen
             bandOffsets.push(result.bands[i] + micOffset - level);
@@ -93,6 +95,11 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, wat
         const warnings = [];
         if (clipped) warnings.push('Das Mikrofon war übersteuert. Besser etwas weiter weg halten und wiederholen.');
         if (noisyBands.length) warnings.push(`Bei ${noisyBands.join(', ')} hat das Raumgeräusch gestört, dort ist die Messung ungenau.`);
+        const { problems } = mic.info();
+        if (problems.length) warnings.push(`Das Mikrofon ist nicht unbearbeitet: ${problems.join(', ')}. Die Werte können falsch sein.`);
+        if (droppingBands.length) {
+            warnings.push(`Bei ${droppingBands.join(', ')} wurde das Rauschen während der Messung immer leiser. Das Handy unterdrückt es vermutlich, dort sind die Werte zu niedrig.`);
+        }
         if (meterDiffs.some(diff => Math.abs(diff) > CALIBRATION.maxMeterDiffDb)) {
             warnings.push('Die Bandpegel der Diagnose passen nicht zum Ausgangspegel des DSP. Die dB-Werte in der Diagnose sind dann falsch.');
         }

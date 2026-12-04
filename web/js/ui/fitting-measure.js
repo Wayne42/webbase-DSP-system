@@ -5,6 +5,7 @@
 
 import { CALIBRATION, TEST_BANDS } from '../config.js';
 import { $ } from './dom.js';
+import { formatCompact } from '../logic/numbers.js';
 import { createMicrophone } from '../services/audio.js';
 import { measureRoom } from '../services/room-measurement.js';
 import { PREF_KEYS, preferences } from '../state/preferences.js';
@@ -27,6 +28,9 @@ export function initMeasureStep({ api, store, actions, data, onClick, runTest, s
             async run() {
                 try {
                     await mic.start();
+                    const { label, sampleRate, problems } = mic.info();
+                    $('fitMeasureMic').textContent = `Mikrofon: ${label || 'Standard'}, ${formatCompact(sampleRate / 1000)} kHz, ` +
+                        (problems.length ? problems.join(', ') : 'Bearbeitung im Browser aus');
                     const result = await measureRoom({
                         api, mic, micOffset, measureOutputLevel: actions.measureOutputLevel, watchMeter: actions.watchMeter,
                         onTable: table => renderCalibrationTable($('fitMeasureTable'), table),
@@ -65,6 +69,7 @@ export function initMeasureStep({ api, store, actions, data, onClick, runTest, s
         show() {
             const { table } = store.get().calibration;
             $('fitMeasureNext').hidden = true;
+            $('fitMeasureMic').textContent = '';
             $('fitMeasureStart').textContent = 'Einmessen';
             renderCalibrationTable($('fitMeasureTable'), table); // letzte Messung, falls es eine gibt
             showProgress(0, table ? 'Unten steht die letzte Messung. Neu messen dauert etwa 35 Sekunden.' : 'Dauert etwa 35 Sekunden.');

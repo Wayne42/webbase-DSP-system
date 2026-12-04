@@ -130,6 +130,7 @@ export const CALIBRATION = {
     // Messton soll so weit über dem Raumgeräusch liegen [Faustwert]. Das Mikrofon misst beides zusammen (Leistungen addieren sich):
     // Fehler = 10 * log10(1 + 10^(-Abstand/10)), bei 8 dB Abstand also 0,6 dB, bei 3 dB schon 1,8 dB
     minDistanceDb: 8,
+    maxDropDb: 3,          // wird das gleichmäßige Rauschen während der Messung leiser als so, unterdrückt das Handy es [Faustwert]
     minDspLevelDb: -70,    // darunter kommt am DSP-Ausgang nichts an
     minMicLevelDb: -100,   // darunter liefert das Mikrofon praktisch nichts
     offsetMinDb: 20,       // plausibler Versatz (Firmware prüft dasselbe)
