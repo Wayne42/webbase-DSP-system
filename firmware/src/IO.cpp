@@ -124,18 +124,64 @@ void GlobalData::Meter::updateMeterValues()
     // Serial.println("Meter R:" + String(MeterRdB));
 }
 
-// Liest NUM_RTA_BANDS Bandpegel ab startAddress.
-// Der Level Detector Designer legt die Pegel als 8.24-Wert direkt in dB ab (_RTA_Out_n).
-void GlobalData::Meter::readRtaBands(uint16_t startAddress, float *target)
+// Bandpegel der 4 Diagnose-Blöcke lesen und in dBFS umrechnen.
+// Der DSP rechnet Pegel in Einheiten von 96 dB: Laut Export ist der Parameter DECAY genau "dB/s / (96 * Abtastrate)"
+// (Diagnose 100 dB/s, Limiter 50 dB/s). _RTA_Out_n liegt danach zwischen etwa -1,5 und +0,2 und wird mit 96 multipliziert.
+// Dass _RTA_Out_n diese Einheit hat, ist auf der Hardware noch nicht bestätigt. Deshalb entscheidet der Wertebereich
+// aller 28 Werte: -96-dB-Einheiten werden nie kleiner als -3, direkte dB-Werte fast immer, lineare Leistungen nie negativ.
+enum class RtaFormat : uint8_t
 {
-    for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
+    Unknown,
+    Db96,  // dB / 96
+    Db,    // dB
+    Linear // Leistung (1.0 = 0 dBFS)
+};
+
+static RtaFormat detectRtaFormat(const float *raw, size_t count)
+{
+    float lowest = 0.0f;
+    for (size_t i = 0; i < count; i++)
     {
-        float db = dspReadRegister(startAddress + band);
-        if (!isfinite(db))
-        {
-            db = RTA_DB_MIN;
-        }
-        target[band] = constrain(db, RTA_DB_MIN, RTA_DB_MAX);
+        if (isfinite(raw[i]))
+            lowest = min(lowest, raw[i]);
+    }
+    if (lowest < -3.0f)
+        return RtaFormat::Db;
+    return lowest < 0.0f ? RtaFormat::Db96 : RtaFormat::Linear;
+}
+
+static float rtaToDb(float raw, RtaFormat format)
+{
+    float db = raw;
+    if (format == RtaFormat::Db96)
+        db = raw * 96.0f;
+    else if (format == RtaFormat::Linear)
+        db = raw > 0.0f ? 10.0f * log10f(raw) : RTA_DB_MIN;
+    return isfinite(db) ? constrain(db, RTA_DB_MIN, RTA_DB_MAX) : RTA_DB_MIN;
+}
+
+void GlobalData::Meter::updateRtaValues()
+{
+    const uint16_t addresses[4] = {dspAdressRtaPreL, dspAdressRtaPreR, dspAdressRtaPostL, dspAdressRtaPostR};
+    float *targets[4] = {rtaPreL, rtaPreR, rtaPostL, rtaPostR};
+    float raw[4 * NUM_RTA_BANDS];
+    for (uint8_t i = 0; i < 4 * NUM_RTA_BANDS; i++)
+    {
+        raw[i] = dspReadRegister(addresses[i / NUM_RTA_BANDS] + i % NUM_RTA_BANDS);
+    }
+
+    const RtaFormat format = detectRtaFormat(raw, 4 * NUM_RTA_BANDS);
+    static RtaFormat lastFormat = RtaFormat::Unknown;
+    if (format != lastFormat)
+    {
+        lastFormat = format;
+        Serial.printf("[Diagnose] Format der Bandpegel: %s (Band 1 links vorher: roh %.4f = %.1f dBFS)\n",
+                      format == RtaFormat::Db96 ? "dB/96" : (format == RtaFormat::Db ? "dB" : "linear"),
+                      raw[0], rtaToDb(raw[0], format));
+    }
+    for (uint8_t i = 0; i < 4 * NUM_RTA_BANDS; i++)
+    {
+        targets[i / NUM_RTA_BANDS][i % NUM_RTA_BANDS] = rtaToDb(raw[i], format);
     }
 }
 
@@ -165,14 +211,6 @@ void GlobalData::Meter::readRtaFrequencies(float freqs[4][NUM_RTA_BANDS])
             freqs[block][band] = bandpassCenterHz(dspReadRegister(base + 4), dspReadRegister(base + 3));
         }
     }
-}
-
-void GlobalData::Meter::updateRtaValues()
-{
-    readRtaBands(dspAdressRtaPreL, rtaPreL);
-    readRtaBands(dspAdressRtaPreR, rtaPreR);
-    readRtaBands(dspAdressRtaPostL, rtaPostL);
-    readRtaBands(dspAdressRtaPostR, rtaPostR);
 }
 
 float GlobalData::Meter::getLdB()

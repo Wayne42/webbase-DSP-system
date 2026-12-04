@@ -2,36 +2,56 @@
 // Diagnose (Pegel pro Band vorher/nachher): Auswertung ohne Darstellung
 // -------------------------------------
 
-import { RTA_BAND_COUNT, RTA_SILENCE_DB } from '../config.js';
+import { RTA_BAND_COUNT, RTA_RANGE, RTA_SILENCE_DB, RTA_SMOOTHING } from '../config.js';
 
-// Messwerte eines Kanals -> Zeilen { pre, post, diff } pro Band.
-// gainOffset: Pre+Post Gain zum Herausrechnen (0 = nicht herausrechnen); muted: Ausgang stumm.
-// diff = null, wenn nicht aussagekräftig (zu leise, stumm, kein Wert).
-export function computeRows(pre, post, { gainOffset = 0, muted = false } = {}) {
-    const rows = [];
-    let silentBands = 0;
-    for (let i = 0; i < RTA_BAND_COUNT; i++) {
-        const p = Number.isFinite(pre[i]) ? pre[i] : null;
-        const q = Number.isFinite(post[i]) ? post[i] : null;
-        const tooQuiet = p === null || p < RTA_SILENCE_DB;
-        if (tooQuiet) silentBands++;
-        const diff = (tooQuiet || q === null || muted) ? null : q - p - gainOffset;
-        rows.push({ pre: p, post: q, diff });
-    }
-    return { rows, allSilent: silentBands === RTA_BAND_COUNT };
+const audible = value => value !== null && value > RTA_SILENCE_DB;
+
+// Messwerte eines Kanals -> Zeilen { pre, post, diff } pro Band, über die Zeit geglättet.
+// previous: Zeilen der letzten Messung oder null; muted: Ausgang stumm. Stille = null.
+export function computeRows(pre, post, previous = null, muted = false) {
+    const smooth = (value, last) => {
+        if (!Number.isFinite(value) || !audible(value)) return null;
+        return last === null || last === undefined ? value : last + (value - last) * RTA_SMOOTHING;
+    };
+    return Array.from({ length: RTA_BAND_COUNT }, (_, i) => {
+        const last = previous ? previous[i] : {};
+        const p = smooth(pre[i], last.pre);
+        const q = muted ? null : smooth(post[i], last.post);
+        return { pre: p, post: q, diff: p === null || q === null ? null : q - p };
+    });
 }
 
-// Kennzahlen: größte Anhebung/Absenkung (mit Bandindex) und Mittel über die gültigen Bänder
-export function computeStats(rows) {
-    const valid = rows.map((row, index) => ({ diff: row.diff, index })).filter(r => r.diff !== null);
-    if (valid.length === 0) return null;
-    const max = valid.reduce((a, b) => (b.diff > a.diff ? b : a));
-    const min = valid.reduce((a, b) => (b.diff < a.diff ? b : a));
-    return {
-        boost: max.diff > 0.05 ? max : null,
-        cut: min.diff < -0.05 ? min : null,
-        mean: valid.reduce((sum, r) => sum + r.diff, 0) / valid.length,
-        validCount: valid.length
+// Passender Bereich für die y-Achse: so eng wie möglich um die Werte, auf glatte Schritte gerundet
+export function fitRange(rows) {
+    const values = rows.flatMap(row => [row.pre, row.post]).filter(value => value !== null);
+    if (values.length === 0) return null;
+    let min = Math.min(...values) - RTA_RANGE.marginDb;
+    let max = Math.max(...values) + RTA_RANGE.marginDb;
+    const missing = RTA_RANGE.minSpanDb - (max - min);
+    if (missing > 0) {
+        min -= missing / 2;
+        max += missing / 2;
+    }
+    const step = max - min > 40 ? 10 : 5;
+    return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step };
+}
+
+// Achsenbereich, der nicht bei jeder Messung springt: sofort größer, aber erst enger, wenn es eine Weile passt
+export function createAutoRange() {
+    let range = null; // erst mit den ersten Werten festlegen
+    let tooWide = 0; // Messungen in Folge, für die ein engerer Bereich reichen würde
+    return rows => {
+        const wanted = fitRange(rows);
+        if (!wanted) return range || RTA_RANGE.initial;
+        if (!range) range = wanted;
+        const fits = wanted.min >= range.min && wanted.max <= range.max;
+        const muchSmaller = (range.max - range.min) - (wanted.max - wanted.min) >= RTA_RANGE.shrinkDb;
+        tooWide = fits && muchSmaller ? tooWide + 1 : 0;
+        if (!fits || tooWide >= RTA_RANGE.shrinkAfter) {
+            range = wanted;
+            tooWide = 0;
+        }
+        return range;
     };
 }
 
@@ -44,13 +64,4 @@ export function checkFrequencies(rtaFreqs) {
     const freqs = blocks[0].slice();
     const mismatch = blocks.some(b => b.some((f, i) => Math.abs(f - freqs[i]) > Math.max(5, freqs[i] * 0.02)));
     return { readable: true, freqs, mismatch };
-}
-
-// Weiche Annäherung eines angezeigten Werts an den Zielwert (für die Animation).
-// Erscheint ein Wert neu, springt er direkt an die Stelle.
-export function approach(current, target, factor) {
-    if (target === null) return null;
-    if (current === null) return target;
-    const next = current + (target - current) * factor;
-    return Math.abs(target - next) < 0.05 ? target : next;
 }

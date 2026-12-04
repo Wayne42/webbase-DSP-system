@@ -139,8 +139,6 @@ public:
         float rtaPostL[NUM_RTA_BANDS] = {};
         float rtaPostR[NUM_RTA_BANDS] = {};
 
-        void readRtaBands(uint16_t startAddress, float *target);
-
     public:
         Meter(
             uint16_t Ch1_MeterL, uint16_t Ch2_MeterR,

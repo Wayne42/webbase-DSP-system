@@ -262,7 +262,7 @@
 
         <!-- =======================
              Diagnose: Pegel pro Band vorher (Eingang) / nachher (Ausgang)
-             Kennzahlen, Diagramme und Tabelle: js/ui/diagnosis.js
+             Diagramm: js/ui/diagnosis.js
              ======================= -->
         <section class="row">
             <div class="card" id="sectionRta" data-collapsible>
@@ -273,8 +273,17 @@
                         <button class="toggle-btn" data-channel="R" aria-pressed="false">R</button>
                     </div>
                 </div>
-                <p class="hint">Vergleicht jedes Band direkt nach dem Eingang (vorher) mit dem Signal kurz vor
-                    dem Ausgang (nachher). So siehst du, was die ganze Kette pro Band macht.</p>
+                <div class="rta-panel-head">
+                    <p class="hint">Pegel in dBFS, unten je Band die Änderung in dB.</p>
+                    <div class="rta-legend">
+                        <span><i class="rta-dot rta-dot-pre"></i>vorher (Eingang)</span>
+                        <span><i class="rta-dot rta-dot-post"></i>nachher (Ausgang)</span>
+                    </div>
+                </div>
+                <div class="rta-chart" id="rtaChart"></div>
+                <p id="rtaStatus" class="status"></p>
+                <p id="rtaFreqInfo" class="status"></p>
+                <button id="rtaFreeze" class="link-btn rta-freeze" aria-pressed="false">Anzeige anhalten</button>
 
                 <div class="rta-bypass">
                     <span class="rta-bypass-label">Zum Vergleich umgehen
@@ -289,68 +298,6 @@
                         <button class="toggle-btn" id="bypassNone">Alles aktiv</button>
                     </div>
                     <p id="rtaBypassStatus" class="status"></p>
-                </div>
-
-                <div class="rta-stats">
-                    <div class="rta-stat">
-                        <span class="rta-stat-label">Größte Anhebung</span>
-                        <span class="rta-stat-value" id="rtaStatBoost">–</span>
-                        <span class="rta-stat-note" id="rtaStatBoostBand">&nbsp;</span>
-                    </div>
-                    <div class="rta-stat">
-                        <span class="rta-stat-label">Größte Absenkung</span>
-                        <span class="rta-stat-value" id="rtaStatCut">–</span>
-                        <span class="rta-stat-note" id="rtaStatCutBand">&nbsp;</span>
-                    </div>
-                    <div class="rta-stat">
-                        <span class="rta-stat-label">Mittlere Änderung</span>
-                        <span class="rta-stat-value" id="rtaStatMean">–</span>
-                        <span class="rta-stat-note" id="rtaStatMeanNote">&nbsp;</span>
-                    </div>
-                </div>
-
-                <div class="rta-panel">
-                    <div class="rta-panel-head">
-                        <h3 class="rta-subtitle">Pegel in dBFS</h3>
-                        <div class="rta-legend">
-                            <span><i class="rta-dot rta-dot-pre"></i>vorher</span>
-                            <span><i class="rta-dot rta-dot-post"></i>nachher</span>
-                        </div>
-                    </div>
-                    <div class="rta-chart" id="rtaLevelChart"></div>
-                </div>
-
-                <div class="rta-panel">
-                    <div class="rta-panel-head">
-                        <h3 class="rta-subtitle">Änderung in dB</h3>
-                        <div class="rta-legend">
-                            <span><i class="rta-swatch rta-up"></i>Anhebung</span>
-                            <span><i class="rta-swatch rta-down"></i>Absenkung</span>
-                        </div>
-                    </div>
-                    <div class="rta-chart" id="rtaDiffChart"></div>
-                </div>
-
-                <div class="rta-options">
-                    <label class="rta-check">
-                        <input type="checkbox" id="rtaRemoveGains">
-                        Pre-/PostGain herausrechnen (nur Kompressor, EQ, Limiter)
-                    </label>
-                    <span class="rta-links">
-                        <button id="rtaFreeze" class="link-btn" aria-pressed="false">Anzeige anhalten</button>
-                        <button id="rtaTableToggle" class="link-btn" aria-expanded="false">Als Tabelle</button>
-                    </span>
-                </div>
-                <p id="rtaStatus" class="status"></p>
-                <p id="rtaFreqInfo" class="status rta-freq-info"></p>
-
-                <div class="rta-table-wrap" id="rtaTableWrap" hidden>
-                    <table class="rta-table">
-                        <thead>
-                            <tr><th>Band</th><th>vorher</th><th>nachher</th><th>Änderung</th></tr>
-                        </thead>
-                        <tbody id="rtaTableBody"></tbody>
-                    </table>
                 </div>
                 <div class="rta-tooltip" id="rtaTooltip" hidden></div>
             </div>

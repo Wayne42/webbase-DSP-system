@@ -1222,11 +1222,8 @@ input:checked + .slider:before {
     min-width: 0;       /* Grid-Element darf schmaler als Tabelle/Diagramm werden */
     --rta-pre: #84b9f3;   /* vorher: helles Blau (gleicher Farbton, heller) */
     --rta-post: #1b64be;  /* nachher: dunkles Blau */
-    --rta-up: #257de0;    /* Anhebung */
-    --rta-down: #ec4647;  /* Absenkung */
     --rta-grid: #e7e7e7;
     --rta-axis: #c2c2c2;
-    --rta-connector: #b8c0c9;
 }
 
 /* Kanalwahl: aktive Auswahl neutral statt rot (rot = Bypass) */
@@ -1284,61 +1281,11 @@ input:checked + .slider:before {
 }
 
 /* Anzeige angehalten: Diagramme leicht gedimmt */
-#sectionRta.is-frozen .rta-chart,
-#sectionRta.is-frozen .rta-stats {
+#sectionRta.is-frozen .rta-chart {
     opacity: 0.6;
 }
 
-.rta-links {
-    display: flex;
-    gap: 16px;
-}
-
-/* Kennzahlen */
-.rta-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 6px;
-}
-
-.rta-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 10px 12px;
-    background: var(--bg);
-    border-radius: 8px;
-    min-width: 0;
-}
-
-.rta-stat-label {
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.rta-stat-value {
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.rta-stat-note {
-    font-size: 12px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* Diagramm-Abschnitte mit Überschrift + Legende in einer Zeile */
-.rta-panel {
-    margin-top: 12px;
-}
-
+/* Hinweis + Legende in einer Zeile */
 .rta-panel-head {
     display: flex;
     flex-wrap: wrap;
@@ -1348,7 +1295,7 @@ input:checked + .slider:before {
     margin-bottom: 8px;
 }
 
-.rta-panel-head .rta-subtitle {
+.rta-panel-head .hint {
     margin: 0;
 }
 
@@ -1371,16 +1318,6 @@ input:checked + .slider:before {
     align-items: center;
     gap: 6px;
 }
-
-.rta-swatch {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-}
-
-.rta-swatch.rta-up { background: var(--rta-up); }
-.rta-swatch.rta-down { background: var(--rta-down); }
 
 .rta-dot {
     display: inline-block;
@@ -1418,13 +1355,16 @@ input:checked + .slider:before {
 .rta-chart .rta-column { fill: transparent; transition: fill 0.15s; }
 .rta-chart .rta-column.active { fill: rgba(31, 41, 51, 0.05); }
 
-/* Hantel: Verbindung + zwei Punkte mit hellem Ring (bleiben unterscheidbar, wenn sie sich überlappen) */
-.rta-chart .rta-connector {
+/* Linien vorher/nachher, Punkte mit hellem Ring */
+.rta-chart .rta-line {
     fill: none;
-    stroke: var(--rta-connector);
-    stroke-width: 3;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
     stroke-linecap: round;
 }
+
+.rta-chart .rta-line-pre { stroke: var(--rta-pre); }
+.rta-chart .rta-line-post { stroke: var(--rta-post); }
 
 .rta-chart .rta-pre,
 .rta-chart .rta-post {
@@ -1435,42 +1375,18 @@ input:checked + .slider:before {
 .rta-chart .rta-pre { fill: var(--rta-pre); }
 .rta-chart .rta-post { fill: var(--rta-post); }
 
-.rta-chart .rta-bar.rta-up { fill: var(--rta-up); }
-.rta-chart .rta-bar.rta-down { fill: var(--rta-down); }
-
-/* Weiche Übergänge der Live-Werte macht app.js (requestAnimationFrame), keine CSS-Transitions:
-   die würden zusätzlich glätten und funktionieren nicht in allen Browsern (z. B. Safari). */
-
-/* Vergleichszeile in der Tabelle */
-.rta-table .rta-meter-row td {
-    color: var(--muted);
-    border-bottom: none;
-    border-top: 2px solid var(--border);
+.rta-chart .rta-change {
+    fill: var(--text);
+    font-weight: 700;
 }
 
-.rta-freq-info {
-    font-size: 12px;
+#rtaChart text {
+    font-size: 14px;
 }
 
-.rta-options {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: 12px;
-    font-size: 13px;
-}
-
-.rta-check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    color: var(--text);
-}
-
-.rta-options .link-btn {
+.rta-freeze {
+    align-self: flex-start;
+    margin: 8px 0 16px;
     color: var(--muted);
     font-size: 13px;
 }
@@ -1495,40 +1411,9 @@ input:checked + .slider:before {
     margin-bottom: 2px;
 }
 
-.rta-tooltip .rta-dot,
-.rta-tooltip .rta-swatch {
+.rta-tooltip .rta-dot {
     margin-right: 6px;
 }
-
-.rta-table-wrap {
-    margin-top: 12px;
-    overflow-x: auto;
-}
-
-.rta-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-
-.rta-table th,
-.rta-table td {
-    padding: 4px 8px;
-    border-bottom: 1px solid var(--border);
-    text-align: right;
-}
-
-.rta-table th:first-child,
-.rta-table td:first-child {
-    text-align: left;
-}
-
-.rta-table th {
-    color: var(--muted);
-    font-weight: 600;
-}
-
 
 /* ===========================
    Smartphone
@@ -1547,20 +1432,9 @@ input:checked + .slider:before {
     }
 
     /* Diagramm wird skaliert -> Schrift in SVG-Einheiten größer, damit sie lesbar bleibt */
-    .rta-chart text {
+    .rta-chart text,
+    #rtaChart text {
         font-size: 20px;
-    }
-
-    .rta-stats {
-        gap: 6px;
-    }
-
-    .rta-stat {
-        padding: 8px;
-    }
-
-    .rta-stat-value {
-        font-size: 17px;
     }
 }
 

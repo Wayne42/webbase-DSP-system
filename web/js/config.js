@@ -37,8 +37,16 @@ export const COMP_EXP_MAX_ATT_DB = 40; // maximale Absenkung durch den Expander
 export const RTA_BAND_COUNT = 7;
 // Nur Ersatz, bis die Frequenzen aus dem DSP gelesen sind (Stand Export 03.12.2026)
 export const RTA_DEFAULT_FREQUENCIES = [250, 500, 1000, 2000, 4000, 6000, 8000];
-export const RTA_SILENCE_DB = -90;   // ist "vorher" leiser, ist die Änderung nicht aussagekräftig
-export const RTA_FLOOR_DB = -119.9;  // Firmware begrenzt Stille auf -120 dB
+export const RTA_SILENCE_DB = -90;   // leiser gilt als Stille und wird nicht gezeichnet
+export const RTA_SMOOTHING = 0.3;    // Anteil der neuen Messung (alle 250 ms), kleiner = ruhiger
+// y-Achse passt sich den Werten an
+export const RTA_RANGE = {
+    initial: { min: -80, max: 0, step: 10 },
+    marginDb: 3,       // Rand über und unter den Werten
+    minSpanDb: 20,     // nie enger als so, sonst sieht jedes Wackeln riesig aus
+    shrinkDb: 10,      // erst enger, wenn so viel gespart wird ...
+    shrinkAfter: 12    // ... und das so viele Messungen lang passt (3 s)
+};
 
 // Abtastrate des DSP. Firmware: DSP_SAMPLINGFREQ in include/IO.h
 export const SAMPLE_RATE = 48000;
