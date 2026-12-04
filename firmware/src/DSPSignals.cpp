@@ -163,7 +163,20 @@ void handleFilterUpdate(GlobalData::Filter &filter, uint8_t filterNumber)
 
 void calculateFilterCoefficients(GlobalData::Filter &filter) // Calculate filter coefficients form frequency, gain and q
 {
-    // Filter Calculations from https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
+    // Filter Calculations from https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html (peakingEQ = "Bell")
+    //
+    // Ein Biquad rechnet für jedes Sample:  y0 = b0*x0 + b1*x1 + b2*x2 - a1*y1 - a2*y2
+    // (x = Eingang, y = Ausgang, 0 = jetzt, 1 und 2 = die beiden Samples davor). Die 5 Zahlen legen den Filter fest:
+    //   omega = 2π * freq / Abtastrate     Mittenfrequenz als Winkel
+    //   alpha = sin(omega) / (2 * q)       Breite, großes q = schmaler
+    //   A     = 10^(gain / 40)             Wurzel aus der Verstärkung. In der Mitte des Filters bleibt von Zähler / Nenner nur
+    //                                      (alpha*A) / (alpha/A) = A² = 10^(gain / 20) übrig, also genau gain
+    //   b0 = 1 + alpha*A   b1 = -2cos(omega)   b2 = 1 - alpha*A
+    //   a0 = 1 + alpha/A   a1 = -2cos(omega)   a2 = 1 - alpha/A
+    // gain = 0 -> A = 1 -> Zähler = Nenner: Der Filter ändert nichts.
+    // Danach wird alles durch a0 geteilt, weil der DSP a0 = 1 voraussetzt. a1 und a2 bekommen das andere Vorzeichen,
+    // weil der DSP sie addiert statt abzuziehen.
+    // Gleiche Formel für die Anzeige: web/js/logic/eq-design.js (bellDb) -> beide Stellen zusammen ändern!
 
     // check start time for performance measurement
     // unsigned long starttime = micros(); // Start time for performance measurement
@@ -183,9 +196,9 @@ void calculateFilterCoefficients(GlobalData::Filter &filter) // Calculate filter
 
     // Set helpvalues for filter coefficients calculation
     double omega = (2 * PI * freq) / samplingFreq; // Normalized frequency
-    double A = pow(10, (gain / 40));               // Convert gain from dB to linear scale
+    double A = pow(10, (gain / 40));               // Wurzel aus der linearen Verstärkung (siehe oben)
     double alpha = (sin(omega)) / (2 * q);         // Calculate alpha for the filter design
-    double G = pow(10, (gain / 40));               // linear Gain G ist Sqrt(A)
+    double G = pow(10, (gain / 40));               // gleich wie A, wird nicht benutzt
     // Serial.println("PI: " + String(PI, 6));                 // Print the value of PI for debugging
     // Serial.println("Omega: " + String(omega, 6));           // Print the normalized frequency for debugging
     // Serial.println("A: " + String(A, 6));                   // Print the gain in linear scale for debugging
@@ -498,6 +511,9 @@ float dspReadRegister(uint16_t const address)
     return fixed8_24ToFloat(dspReadRawRegister(address));
 }
 // Convert float to 8.24 Format
+// 8.24 Festkomma: 8 Bit vor und 24 Bit nach dem Komma, gespeichert als ganze Zahl = Wert * 2^24.
+//   Beispiel: 1,0 -> 16777216 = 0x01000000;  0,5 (-6 dB) -> 0x00800000
+//   Bereich -128 ... 127,99, kleinster Schritt 1 / 2^24 = 0,00000006
 fixed_8_24 floatToFixed8_24(float value)
 {
     // Check for overflow and underflow for the 8.24 format
@@ -542,12 +558,13 @@ float unmapFrequenz(float value)
 
     return value * DSP_NYQUIST_LIMIT;
 }
-// Convert dB to float
+// dB -> Amplitude (Faktor):  a = 10^(dB / 20). Beispiel: -6 dB -> 0,5; +20 dB -> 10
+// Was dB bedeutet und warum 20: web/js/logic/levels.js
 float dBToFloat(float dB)
 {
     return pow(10, dB / 20);
 }
-// Convert float to dB
+// Amplitude (Faktor) -> dB:  dB = 20 * log10(a). Für Leistungen (z. B. Meter) vorher die Wurzel ziehen.
 float floatTodB(float value)
 {
     return 20 * log10(value);

@@ -7,6 +7,9 @@ import { dbToPower, meanPowerDb } from './levels.js';
 
 const audible = value => value !== null && value > RTA_SILENCE_DB;
 
+// Glättung: neu = alt + (Messwert - alt) * Anteil  (gleitender Mittelwert, damit die Linie nicht zappelt)
+//   Trägheit ungefähr = 0,25 s / -ln(1 - Anteil): Anteil 0,3 -> 0,7 s, Anteil 0,05 -> 5 s. Geglättet wird in dB.
+// diff = nachher - vorher: In dB ist die Differenz zweier Pegel die Verstärkung dazwischen.
 // Messwerte eines Kanals -> Zeilen { pre, post, diff } pro Band, über die Zeit geglättet.
 // previous: Zeilen der letzten Messung oder null; muted: Ausgang stumm. Stille = null.
 export function computeRows(pre, post, previous = null, muted = false, smoothing = RTA_SMOOTHING) {
@@ -22,7 +25,8 @@ export function computeRows(pre, post, previous = null, muted = false, smoothing
     });
 }
 
-// Mittel aus linkem und rechtem Kanal je Band (dBFS)
+// Mittel aus linkem und rechtem Kanal je Band (dBFS), über die Leistung gemittelt (Grund: levels.js, meanPowerDb).
+// Mittel, nicht Summe: Das Ergebnis liegt 3 dB unter dem Gesamtpegel L+R.
 export const combineChannels = (left, right) => left.map((value, i) => meanPowerDb([dbToPower(value), dbToPower(right[i])]));
 
 // Das Gleiche für Rohwerte: einfacher Mittelwert, ohne Umrechnung

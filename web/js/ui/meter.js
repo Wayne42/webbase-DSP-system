@@ -17,7 +17,7 @@ export function initMeter({ store, actions }) {
     liveSwitch.addEventListener('change', () => actions.setLiveMeter(liveSwitch.checked));
 
     function showLevel({ text, led }, level) {
-        text.textContent = Number.isFinite(level) ? `${level.toFixed(1)} dBFS` : (Number.isNaN(level) ? 'NaN' : '-∞ dBFS');
+        text.textContent = Number.isFinite(level) ? `${level.toFixed(1)} dBFS` : 'unter -72 dBFS'; // kleinster Wert des Blocks, siehe dsp-levels.js
         const color = ledColor(level);
         led.className = color ? `led ${color}` : 'led';
     }

@@ -2,6 +2,12 @@
 // Hörtest: Suche der Hörschwelle in festen Stufen (wie in der Audiometrie üblich)
 //   gehört -> 10 dB leiser, nicht gehört -> 5 dB lauter.
 //   Hörschwelle = leisester Pegel, der beim Lauterwerden zweimal gehört wurde.
+// Vorbild ist das Hughson-Westlake-Verfahren der Audiometrie. Warum so?
+//   - 10 dB runter geht schnell in den unhörbaren Bereich, 5 dB rauf nähert sich dann genau genug.
+//   - Es zählt nur das Lauterwerden: Beim Leiserwerden weiß man schon, worauf man hört, und rät eher mit.
+//   - Zweimal, damit ein zufälliger Klick nicht reicht.
+//   Beispiel: -45 ja, -55 ja, -65 nein, -60 ja (1x), -70 nein, -65 nein, -60 ja (2x) -> Schwelle -60 dBFS
+// Die Schwelle ist ein Pegel in dBFS. Erst mit dem Versatz des Bands wird daraus dB SPL (fitting.js, computeHearing).
 // -------------------------------------
 
 import { HEARING_TEST } from '../config.js';
@@ -10,6 +16,8 @@ import { clamp } from './numbers.js';
 const MAX_TONES = 30; // Notbremse bei sehr widersprüchlichen Antworten
 
 // Pegelbereich für ein Band (dBFS). bandOffset: dB SPL am Hörplatz = Pegel + bandOffset
+// Die Grenzen sind in dB SPL festgelegt, der DSP braucht dBFS. Umgestellt: Pegel = dB SPL - bandOffset
+//   Beispiel Versatz 95: Start 50 - 95 = -45 dBFS; höchstens 85 - 95 = -10, aber die Firmware erlaubt nur -15 dBFS
 export function testRange(bandOffset) {
     const max = Math.min(HEARING_TEST.levelMaxDb, Math.floor(HEARING_TEST.maxSpl - bandOffset));
     const start = clamp(Math.round(HEARING_TEST.startSpl - bandOffset), HEARING_TEST.levelMinDb, max);

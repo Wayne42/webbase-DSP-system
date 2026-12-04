@@ -18,6 +18,7 @@ Ein Hochschulprojekt: Ein [ADAU1452](#abk-adau1452)-[DSP](#abk-dsp) (48 [kHz](#a
 - [Bedienung](#bedienung)
 - [Signalkette und Komponenten](#signalkette-und-komponenten)
 - [Weitere Hinweise](#weitere-hinweise)
+- [dB-Rechnungen nachvollziehen](#db-rechnungen-nachvollziehen)
 - [Projektstruktur](#projektstruktur)
 - [Abkürzungsverzeichnis](#abkürzungsverzeichnis)
 
@@ -119,6 +120,25 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 - **Befehle:** alle in `firmware/src/Api.cpp` (z. B. `/limiter`, `/compressor`, `/settings`, `/applyAll`, `/reset`, `/diagBypass`, `/calibration`, `/hearing`, `/testSignal`). Die Weboberfläche ruft sie in `web/js/services/dsp-api.js` auf.
 - **Weboberfläche in Schichten:** Darstellung, Abfragen vom [ESP32](#abk-esp32) und Berechnungen sind getrennt (siehe Projektstruktur). Wer nur das Aussehen ändert, fasst `index.html`, `main.css` und die passende Datei in `web/js/ui/` an. Keine Build-Werkzeuge, die Dateien laufen direkt im Browser.
 
+
+## dB-Rechnungen nachvollziehen
+
+Die Herleitungen stehen direkt im Quellcode, jeweils mit Formel, Begründung und Zahlenbeispiel. Empfohlene Reihenfolge:
+
+| Schritt | Datei | Inhalt |
+|---|---|---|
+| 1 | [levels.js](web/js/logic/levels.js) | Was sind dB, dBFS und dB SPL? Überblick über alle Rechnungen |
+| 2 | [dsp-levels.js](web/js/logic/dsp-levels.js) | Rohwert aus dem DSP → dBFS |
+| 3 | [calibration.js](web/js/logic/calibration.js) | dBFS → dB SPL am Hörplatz |
+| 4 | [hearing-test.js](web/js/logic/hearing-test.js) | Wie die Hörschwelle gesucht wird |
+| 5 | [fitting.js](web/js/logic/fitting.js) | Hörschwelle → PreGain, EQ, Kompressor, Expander |
+| 6 | [eq-design.js](web/js/logic/eq-design.js) | EQ-Wunsch → Filter, die sich überlappen |
+| 7 | [compressor.js](web/js/logic/compressor.js) | Kennlinie von Kompressor und Expander |
+| 8 | [benefit.js](web/js/logic/benefit.js) | Wie viel mit und ohne Hörhilfe hörbar ist |
+| Firmware | [DSPSignals.cpp](firmware/src/DSPSignals.cpp), [IO.cpp](firmware/src/IO.cpp) | Filter-Koeffizienten, Festkomma, Limiter, Kompressor-Tabelle |
+
+Zum Anpassen genügt meist [config.js](web/js/config.js): Dort stehen alle Zahlen mit ihrer Herkunft und über `FITTING` eine Liste
+„Was ändere ich, wenn …“.
 
 ## Projektstruktur
 

@@ -5,7 +5,9 @@
 
 import { dbToLinear } from './levels.js';
 
-// crest: so viel höher liegen die Spitzen über dem RMS-Wert (Faktor; bei Rauschen ungefähr)
+// crest: so viel höher liegen die Spitzen über dem RMS-Wert (Faktor = Spitze / RMS)
+//   Ton: √2 (3 dB), folgt aus der Sinusform.  Weißes Rauschen: gleichverteilt zwischen -1 und +1, RMS 1/√3 -> 1,73, gerundet 1,8
+//   Rosa Rauschen und Rauschband: Spitzen sind zufällig, 4 (12 dB) ist ein vorsichtiger Richtwert
 export const SIGNAL_TYPES = {
     sine: { label: 'Ton', hasFreq: true, crest: Math.SQRT2 },
     band: { label: 'Rauschband', hasFreq: true, crest: 4 },
@@ -13,7 +15,9 @@ export const SIGNAL_TYPES = {
     white: { label: 'Weißes Rauschen', hasFreq: false, crest: 1.8 }
 };
 
-// Wirkung (Leistung) eines Bandpasses mit 0 dB in der Mitte bei der Frequenz f (wie BiquadFilterNode)
+// Wirkung (Leistung |H|²) eines Bandpasses mit 0 dB in der Mitte bei der Frequenz f (wie BiquadFilterNode)
+//   |H|² = (alpha * sin w)² / ((cos w - cos w0)² + (alpha * sin w)²), alpha = sin(w0) / (2q)
+//   In der Mitte ist cos w = cos w0, der Bruch wird 1 (0 dB). Formel: Audio EQ Cookbook, Bandpass
 function bandpassPower(f, freq, q, sampleRate) {
     const w0 = 2 * Math.PI * freq / sampleRate;
     const w = 2 * Math.PI * f / sampleRate;
@@ -24,6 +28,10 @@ function bandpassPower(f, freq, q, sampleRate) {
 }
 
 // RMS von weißem Rauschen (RMS 1) nach zwei gleichen Bandpässen hintereinander
+// Wozu? Ein schmales Band lässt nur wenig vom Rauschen durch. Damit es trotzdem den eingestellten Pegel hat, wird durch diesen
+// Wert geteilt (services/signal-generator.js). Beispiel 1 kHz, Q 4: 0,09, also -21 dB, die wieder angehoben werden.
+//   Weißes Rauschen hat überall gleich viel Leistung, also: Leistung = Summe(|H|² * |H|² * Δf) / (Abtastrate / 2)
+//   |H|² zweimal, weil zwei Filter hintereinander liegen. RMS = Wurzel aus der Leistung.
 export function bandNoiseRms(freq, q, sampleRate) {
     const steps = 4000;
     const nyquist = sampleRate / 2;
@@ -38,6 +46,7 @@ export function bandNoiseRms(freq, q, sampleRate) {
     return Math.sqrt(sum / nyquist);
 }
 
+// Verschiedene Signale sind voneinander unabhängig, deshalb addieren sich ihre Leistungen (Amplitude²), siehe levels.js.
 // Alle laufenden Signale zusammen: { rmsDb, clipping }. clipping: Die Spitzen können über den Maximalwert gehen.
 export function sumSignals(signals) {
     const power = signals.reduce((sum, { level }) => sum + Math.pow(dbToLinear(level), 2), 0);

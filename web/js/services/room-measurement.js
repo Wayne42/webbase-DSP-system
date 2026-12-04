@@ -12,11 +12,10 @@ import { averageBands, combineChannels, combineRaw } from '../logic/rta.js';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // onProgress(Anteil 0...1, Text); isCancelled(): true bricht ab.
-// calibrateLevels(optionen): Pegel-Abgleich der Diagnose
-// onTable(Tabelle): nach jedem Messwert, siehe logic/calibration.js (ohne Pegel-Abgleich fehlen die dBFS-Werte der Bänder); watchMeter: Messwerte abonnieren -> Stopp-Funktion
+// onTable(Tabelle): nach jedem Messwert, siehe logic/calibration.js; watchMeter: Messwerte abonnieren -> Stopp-Funktion
 // Liefert { offset, bandOffsets, ambientSpl, table, warnings } oder null bei Abbruch. Fehler als Exception mit Text.
-export async function measureRoom({ api, mic, micOffset, measureOutputLevel, calibrateLevels, watchMeter, onProgress, onTable, isCancelled }) {
-    const steps = 4 + TEST_BANDS.length;
+export async function measureRoom({ api, mic, micOffset, measureOutputLevel, watchMeter, onProgress, onTable, isCancelled }) {
+    const steps = 3 + TEST_BANDS.length;
     let step = 0;
     const progress = text => onProgress(step++ / steps, text);
     const play = async (signal, seconds) => {
@@ -46,22 +45,13 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, cal
         if (isCancelled()) return null;
         const noiseLevel = measurementLevel(CALIBRATION.probeLevelDb, probe.db + micOffset, CALIBRATION.noiseMaxDb);
 
-        // Vorher klären, wie der DSP seine Bandpegel ablegt, sonst stimmt die Spalte "DSP" der Tabelle nicht
-        progress('Pegel des DSP werden abgeglichen …');
-        // Klappt das nicht, geht es mit den Rohwerten weiter: Der Hörtest braucht die Umrechnung nicht.
-        let scaleError = null;
-        try {
-            if (!(await calibrateLevels({ topDb: noiseLevel, isCancelled }))) return null;
-        } catch (err) {
-            scaleError = err.message;
-        }
-
         progress('Rauschen wird gemessen …');
         await play({ type: 'noise', level: noiseLevel }, CALIBRATION.noiseSeconds);
         const [total, dspDb] = await Promise.all([
             mic.measure(CALIBRATION.noiseSeconds), measureOutputLevel(CALIBRATION.noiseSeconds)
         ]);
         if (isCancelled()) return null;
+        // Versatz gesamt = Mikrofon (dB SPL) - Ausgangspegel des DSP (dBFS, L+R), Herleitung: logic/calibration.js
         const offset = dspDb === null ? null : total.db + micOffset - dspDb;
         const error = checkMeasurement({ micDb: total.db, dspDb, offset });
         if (error) throw new Error(error);
@@ -95,19 +85,19 @@ export async function measureRoom({ api, mic, micOffset, measureOutputLevel, cal
             onTable(table);
             if (!(result.bands[i] - ambient.bands[i] >= CALIBRATION.minDistanceDb)) noisyBands.push(formatFreq(freq));
             clipped = clipped || result.peak > 0.98;
+            // Versatz je Band, bezogen auf den eingestellten Pegel: Der Hörtest stellt dieselben Töne genauso ein, dann passt es zusammen
             bandOffsets.push(result.bands[i] + micOffset - level);
         }
-        if (![...bandOffsets, ...(scaleError ? [] : table.bandLevels)].every(Number.isFinite)) throw new Error('Das Mikrofon hat nicht alle Töne erfasst. Bitte noch einmal messen.');
+        if (![...bandOffsets, ...table.bandLevels].every(Number.isFinite)) throw new Error('Das Mikrofon hat nicht alle Töne erfasst. Bitte noch einmal messen.');
         onProgress(1, 'Fertig');
 
         const warnings = [];
         if (clipped) warnings.push('Das Mikrofon war übersteuert. Besser etwas weiter weg halten und wiederholen.');
         if (noisyBands.length) warnings.push(`Bei ${noisyBands.join(', ')} hat das Raumgeräusch gestört, dort ist die Messung ungenau.`);
-        if (scaleError) warnings.push(`Die DSP-Pegel lassen sich nicht in dBFS umrechnen. „dB am Hörplatz“ fehlt und die Tabelle wird nicht gespeichert, der Hörtest funktioniert trotzdem. ${scaleError}`);
-        else if (meterDiffs.some(diff => Math.abs(diff) > CALIBRATION.maxMeterDiffDb)) {
+        if (meterDiffs.some(diff => Math.abs(diff) > CALIBRATION.maxMeterDiffDb)) {
             warnings.push('Die Bandpegel der Diagnose passen nicht zum Ausgangspegel des DSP. Die dB-Werte in der Diagnose sind dann falsch.');
         }
-        return { offset, bandOffsets, table: scaleError ? null : table, ambientSpl: ambient.bands.map(db => db + micOffset), warnings };
+        return { offset, bandOffsets, table, ambientSpl: ambient.bands.map(db => db + micOffset), warnings };
     } finally {
         stopWatching();
         await api.stopTestSignal().catch(() => {}); // Verbindung weg: der ESP32 schaltet selbst ab

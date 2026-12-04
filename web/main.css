@@ -1275,18 +1275,6 @@ input:checked + .slider:before {
     margin: 0;
 }
 
-.rta-scale {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    margin-top: 8px;
-}
-
-.rta-scale .status {
-    margin: 0;
-}
-
 /* Alle Rohwerte aus dem DSP */
 .raw-area {
     margin-top: 8px;

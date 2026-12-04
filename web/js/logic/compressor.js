@@ -1,6 +1,16 @@
 // -------------------------------------
 // Kompressor + Expander: Kennlinie und Prüfung der Bandwerte.
-// Die Formel muss zu GlobalData::Compressor::gainDb() in der Firmware passen.
+// Die Formel muss zu GlobalData::Compressor::gainDb() in der Firmware passen. Hier dient sie nur der Anzeige,
+// gerechnet wird für den DSP auf dem ESP32. Wer eine Seite ändert, muss die andere auch ändern!
+//
+// HERLEITUNG (alles in dBFS, x = Pegel am Eingang des Bands, y = Pegel am Ausgang, Verstärkung = y - x)
+//   Kompressor, über der Schwelle T mit Ratio R: R dB mehr am Eingang ergeben nur 1 dB mehr am Ausgang.
+//     y = T + (x - T) / R      ->   Verstärkung = -(x - T) * (1 - 1/R)
+//     Beispiel T -40, R 2: Eingang -20 liegt 20 dB darüber, am Ausgang nur noch 10 dB -> Verstärkung -10 dB
+//   Expander, unter der Schwelle E mit 1:N: 1 dB weniger am Eingang ergibt N dB weniger am Ausgang.
+//     y = E - N * (E - x)      ->   Verstärkung = -(E - x) * (N - 1), höchstens -COMP_EXP_MAX_ATT_DB
+//     Beispiel E -60, N 2: Eingang -70 liegt 10 dB darunter -> Verstärkung -10 dB, Ausgang -80
+//   Dazwischen ist die Verstärkung 0 dB. Die Kurve hebt nie an: Lauter machen PreGain und EQ.
 // -------------------------------------
 
 import { COMP_BANDS, COMP_EXP_MAX_ATT_DB, COMP_EXP_RATIO, COMP_LIMITS } from '../config.js';

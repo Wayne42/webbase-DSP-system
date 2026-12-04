@@ -118,27 +118,12 @@ uint16_t GlobalData::Meter::getsendIntervall() { return sendIntervall_ms; }
 
 void GlobalData::Meter::updateMeterValues()
 {
+    // Der Meter-Block speichert die mittlere Leistung (Umrechnung in dBFS: web/js/logic/dsp-levels.js)
     meterRaw[0] = dspReadRawRegister(dspAdressMeterLCh1);
     meterRaw[1] = dspReadRawRegister(dspAdressMeterRCh2);
-    MeterLdB = floatTodB(sqrt(fixed8_24ToFloat(meterRaw[0])));
-    MeterRdB = floatTodB(sqrt(fixed8_24ToFloat(meterRaw[1])));
 }
 
-// Adresse eines Bandpegels. Reihenfolge im DSP-Speicher (dsp/ParamAddress.dat, bei allen 4 Blöcken gleich):
-// _RTA_Out je Band, danach je Band 3 Werte: rmshi, rmslo, held_db
-static uint16_t rtaAddress(uint16_t outAddress, uint8_t band, uint8_t source)
-{
-    if (source == 0)
-        return outAddress + band;
-    return outAddress + NUM_RTA_BANDS + 3 * band + (source == 1 ? 0 : 2);
-}
-
-float GlobalData::Meter::readRawPost(uint8_t band, uint8_t side, uint8_t source)
-{
-    return dspReadRegister(rtaAddress(side == 0 ? dspAdressRtaPostL : dspAdressRtaPostR, band, source));
-}
-
-// Bandpegel der 4 Diagnose-Blöcke lesen (Rohwerte, ohne Umrechnung)
+// Bandpegel der 4 Diagnose-Blöcke lesen (Rohwerte, Umrechnung in dBFS: web/js/logic/dsp-levels.js)
 void GlobalData::Meter::updateRtaValues()
 {
     const uint16_t addresses[4] = {dspAdressRtaPreL, dspAdressRtaPreR, dspAdressRtaPostL, dspAdressRtaPostR};
@@ -146,7 +131,7 @@ void GlobalData::Meter::updateRtaValues()
     {
         for (uint8_t band = 0; band < NUM_RTA_BANDS; band++)
         {
-            rtaRaw[block][band] = dspReadRawRegister(rtaAddress(addresses[block], band, rtaScale.source));
+            rtaRaw[block][band] = dspReadRawRegister(addresses[block] + band);
         }
     }
 }
@@ -178,16 +163,6 @@ void GlobalData::Meter::readRtaFrequencies(float freqs[4][NUM_RTA_BANDS])
         }
     }
 }
-
-float GlobalData::Meter::getLdB()
-{
-    return MeterLdB;
-};
-float GlobalData::Meter::getRdB()
-{
-
-    return MeterRdB;
-};
 
 void GlobalData::Meter::refresh()
 {
@@ -389,6 +364,11 @@ void GlobalData::Limiter::setThresholdDb(float value)
     thresholdDb = constrain(value, MIN_THRESHOLD_DB, MAIN_THRESHOLD_DB);
 }
 
+// Der Limiter-Block im DSP hat eine feste Grenze von -3 dBFS (Kurve aus SigmaStudio). Verstellt wird sie mit zwei Gains drumherum:
+//   vorher +X dB, nachher -X dB. Leise Töne bleiben gleich (+X - X = 0), laute stoßen aber früher an die Grenze.
+//   wirksame Grenze = -3 - X      umgestellt:  X = -3 - gewünschte Grenze
+//   Beispiel: Grenze -12 dBFS -> X = +9 dB vorher, -9 dB nachher
+//   Aus: X = -30 dB -> Grenze +27 dBFS, die erreicht kein Signal
 float GlobalData::Limiter::getOffsetDb() const
 {
     return (enabled && !diagBypass) ? (MAIN_THRESHOLD_DB - thresholdDb) : OFF_OFFSET_DB;
@@ -463,6 +443,8 @@ void GlobalData::Compressor::setBand(uint8_t index, float expThreshold, float th
     band.ratio = constrain(ratio, RATIO_MIN, RATIO_MAX);
 }
 
+// Verstärkung in dB für einen Eingangspegel (dBFS), immer <= 0. Herleitung mit Beispielen: web/js/logic/compressor.js.
+// Gleiche Formel wie dort (gainDb) -> beide Stellen zusammen ändern!
 float GlobalData::Compressor::gainDb(uint8_t index, float inputDb) const
 {
     const Band &band = getBand(index);
@@ -481,6 +463,11 @@ float GlobalData::Compressor::gainDb(uint8_t index, float inputDb) const
     return gain;
 }
 
+// Der DSP rechnet die Kennlinie nicht selbst, er schlägt in einer Tabelle nach: je Band 54 Verstärkungsfaktoren (8.24),
+// einer für jeden Eingangspegel x_i = -135 + 3 * i dBFS, also alle 3 dB von -135 bis +24 dBFS.
+//   Tabelle[i] = 10^(gainDb(x_i) / 20)        linearer Faktor, kein dB. Beispiel: -10 dB -> 0,316; neutral = 1,0
+// Zwischen zwei Pegeln liegen 3 dB, Schwellen wirken deshalb leicht abgerundet.
+// Das Format ist nicht dokumentiert, es wurde aus Test-Exporten von SigmaStudio entschlüsselt (siehe CLAUDE.MD, [B]).
 void GlobalData::Compressor::writeTables()
 {
     auto *safeload = globalData->getSafeloadPtr();
@@ -497,7 +484,8 @@ void GlobalData::Compressor::writeTables()
         {
             table[i] = dBToFloat(gainDb(band, TABLE_START_DB + TABLE_STEP_DB * i));
         }
-        // letzter Eintrag (+24 dBFS): Ausgang bleibt auf dem Wert von +21 dBFS
+        // letzter Eintrag (+24 dBFS): Ausgang bleibt auf dem Wert von +21 dBFS. Eingang 3 dB mehr, also Faktor 3 dB weniger:
+        // 10^(-3/20) = 0,708, SigmaStudio nimmt genau 1/√2 = 0,7071
         table[POINTS_PER_BAND - 1] = table[POINTS_PER_BAND - 2] * M_SQRT1_2;
 
         // in Blöcken zu 5 Werten per Safeload schreiben

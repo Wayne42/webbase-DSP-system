@@ -35,7 +35,7 @@ export function createMicrophone(bandFreqs = []) {
                 sum += x * x;
                 if (i === 0) recording.peak = Math.max(recording.peak, Math.abs(x));
             }
-            recording.powers[i].push(sum / buffer.length);
+            recording.powers[i].push(sum / buffer.length); // Leistung = Mittelwert von x²; in dB: logic/levels.js
         });
     }
 
@@ -62,7 +62,7 @@ export function createMicrophone(bandFreqs = []) {
             const source = ctx.createMediaStreamSource(stream);
             const channels = [
                 createChannel(ctx, source, createFilter(ctx, 'highpass', 40)), // gesamt, ohne Trittschall
-                ...bandFreqs.map(freq => createChannel(ctx, source, createFilter(ctx, 'bandpass', freq, 1.4)))
+                ...bandFreqs.map(freq => createChannel(ctx, source, createFilter(ctx, 'bandpass', freq, 1.4))) // Q 1,4 = 1 Oktave breit
             ];
             active = { ctx, stream, channels, timer: setInterval(() => read(channels), READ_INTERVAL_MS) };
         },

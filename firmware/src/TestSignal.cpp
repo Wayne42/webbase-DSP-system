@@ -17,7 +17,10 @@ static const uint32_t FADE_MS = 100; // Wartezeit, bis die Gain-/Mute-Blöcke (H
 static const float PINK_OUTPUT_DB = -14.9f;
 // Dasselbe für die Rauschbänder: ergibt bei allen Bändern etwa TEST_BAND_MAX_DB (RMS)
 static const float BAND_OUTPUT_DB = 7.0f;
-static const float BAND_Q = 4.0f; // je Filter, zwei hintereinander: eine Oktave daneben ca. -31 dB
+// Je Filter, zwei hintereinander: eine Oktave daneben ca. -31 dB. Rechnung für einen Bandpass, doppelte Frequenz (v = 2):
+//   Dämpfung = 10 * log10(1 + Q² * (v - 1/v)²) = 10 * log10(1 + 16 * 2,25) = 15,7 dB, mit zwei Filtern 31,4 dB
+// So testet der Hörtest wirklich nur das eine Band. Breite zusammen etwa 1/4 Oktave.
+static const float BAND_Q = 4.0f;
 
 enum class State : uint8_t
 {
@@ -85,6 +88,7 @@ static void writeSource()
     switch (current.type)
     {
     case TestSignalType::Sine:
+        // Schrittweite des Sinus-Blocks: 1,0 = halbe Abtastrate, also freq / (Abtastrate / 2) (aus dem Export nachgerechnet)
         writeValue(DSPAddresses::Test_Sine_Increment, 2.0f * current.freqHz / DSP_SAMPLINGFREQ);
         writeValue(DSPAddresses::Test_Sine_Gain, dBToFloat(TEST_SINE_MAX_DB));
         break;
@@ -116,7 +120,8 @@ float testSignalMaxDb(TestSignalType type)
     }
 }
 
-// Die Quelle läuft immer mit ihrem Höchstpegel, Test_Gain senkt nur ab (nie über 0 dB)
+// Die Quelle läuft immer mit ihrem Höchstpegel, Test_Gain senkt nur ab (nie über 0 dB):
+//   Test_Gain = gewünschter Pegel - Höchstpegel. Beispiel Rauschband: -60 - (-15) = -45 dB -> Faktor 0,0056
 static void writeLevelAndSide()
 {
     writeValue(DSPAddresses::Test_Mute_L, current.left ? 1.0f : 0.0f); // 1 = Ton an, 0 = stumm

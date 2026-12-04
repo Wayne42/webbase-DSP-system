@@ -81,14 +81,6 @@ void settingsToJson(JsonDocument &doc)
         o["ratio"] = band.ratio;
     }
 
-    const GlobalData::RtaScale &rta = globalData->getMeterPtr()->getRtaScale();
-    JsonObject rtaScale = doc["rtaScale"].to<JsonObject>();
-    rtaScale["valid"] = rta.valid;
-    rtaScale["source"] = rta.source;
-    rtaScale["log"] = rta.logarithmic;
-    rtaScale["scale"] = rta.scale;
-    rtaScale["offset"] = rta.offsetDb;
-
     const GlobalData::Calibration &cal = globalData->getCalibration();
     JsonObject calibration = doc["calibration"].to<JsonObject>();
     calibration["valid"] = cal.valid;
@@ -157,18 +149,6 @@ static void settingsFromJson(const JsonDocument &doc)
                           bands[b]["threshold"] | current.threshold,
                           bands[b]["ratio"] | current.ratio);
         }
-    }
-
-    JsonObjectConst rtaScale = doc["rtaScale"];
-    if (rtaScale["valid"] | false)
-    {
-        GlobalData::RtaScale rta;
-        rta.valid = true;
-        rta.source = min<int>(rtaScale["source"] | 0, 2);
-        rta.logarithmic = rtaScale["log"] | true;
-        rta.scale = rtaScale["scale"] | 96.0f;
-        rta.offsetDb = rtaScale["offset"] | 0.0f;
-        globalData->getMeterPtr()->setRtaScale(rta);
     }
 
     JsonObjectConst calibration = doc["calibration"];

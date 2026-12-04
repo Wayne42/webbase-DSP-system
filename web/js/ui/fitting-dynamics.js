@@ -6,7 +6,7 @@
 import { FITTING, HISS_TEST, RTA_BAND_COUNT } from '../config.js';
 import { $ } from './dom.js';
 import { createSliderTest } from '../services/slider-test.js';
-import { dbToRaw } from '../logic/level-fit.js';
+import { dbToBandRaw } from '../logic/dsp-levels.js';
 import { averageBands, combineChannels, combineRaw } from '../logic/rta.js';
 import { loudRange, sumBandsDb } from '../logic/fitting.js';
 import { createLiveLevels } from './charts/live-levels.js';
@@ -92,7 +92,6 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         $('fitHissNext').hidden = true;
         hissChart.setMarks(null);
         hissText.textContent = `Messung läuft, ${HISS_TEST.seconds} Sekunden …`;
-        if (!store.get().rtaScale) throw new Error('Die Pegel des DSP sind noch nicht abgeglichen. Bitte zuerst den Schritt „Messen“ wiederholen.');
         const samples = [];
         collected = samples;
         await sleep(HISS_TEST.seconds * 1000);
@@ -110,7 +109,7 @@ export function initDynamicsSteps({ api, store, onClick, runTest, watchMeter, ge
         hiss = { bands, scaled: true };
         hissChart.setMarks(FITTING.compBands.reduce((marks, { bands: indexes }) => {
             const limit = sumBandsDb(indexes.map(i => bands[i])) + FITTING.expAboveHissDb;
-            indexes.forEach(i => { marks[i] = limit > HISS_TEST.drawFromDb ? dbToRaw(limit, store.get().rtaScale) : null; });
+            indexes.forEach(i => { marks[i] = limit > HISS_TEST.drawFromDb ? dbToBandRaw(limit) : null; });
             return marks;
         }, Array(RTA_BAND_COUNT).fill(null)));
         hissText.textContent = 'Gemessen. Die gestrichelten Linien liegen knapp über dem Rauschen: Was darunter liegt, darf leiser werden.';

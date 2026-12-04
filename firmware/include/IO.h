@@ -113,24 +113,10 @@ public:
         bool isConfigured() const;
     };
 
-    // Umrechnung der Bandpegel (Level Detector Designer) vom Speicherwert in dBFS. Das Format ist nicht dokumentiert,
-    // deshalb misst die Weboberfläche es mit Tönen bekannter Lautstärke (Pegel-Abgleich, web/js/logic/level-fit.js).
-    // Der ESP32 speichert die Umrechnung nur und schickt immer Rohwerte, gerechnet wird in der Weboberfläche.
-    struct RtaScale
-    {
-        bool valid = false;      // false = noch nicht abgeglichen, die Werte sind dann nicht verlässlich
-        uint8_t source = 0;      // 0 = _RTA_Out, 1 = RMS (rmshi), 2 = gehaltener Wert (held_db)
-        bool logarithmic = true; // true: dB = roh * scale + offset, false: dB = scale * log10(roh) + offset
-        float scale = 96.0f;
-        float offsetDb = 0.0f;
-    };
-
     // Verschachtelte Klasse für Oszillator
     class Meter
     {
     private:
-        float MeterLdB = 0.0f;
-        float MeterRdB = 0.0f;
         unsigned long lastSend = 0;
         uint16_t sendIntervall_ms = 0;
         // Addressen Channel L
@@ -144,7 +130,6 @@ public:
         const uint16_t dspAdressRtaPreR;
         const uint16_t dspAdressRtaPostL;
         const uint16_t dspAdressRtaPostR;
-        RtaScale rtaScale;
         // Rohwerte aus dem DSP (8.24), unverändert: Ausgangspegel L, R (Leistung) und Bandpegel preL, preR, postL, postR
         int32_t meterRaw[2] = {};
         int32_t rtaRaw[4][NUM_RTA_BANDS] = {};
@@ -167,16 +152,9 @@ public:
         uint16_t getsendIntervall();
         void updateMeterValues();
         void updateRtaValues();
-        const RtaScale &getRtaScale() const { return rtaScale; }
-        void setRtaScale(const RtaScale &value) { rtaScale = value; }
-        // Pegel-Abgleich: Speicherwert eines Bands am Ausgang, side 0 = links, 1 = rechts, source wie in RtaScale
-        float readRawPost(uint8_t band, uint8_t side, uint8_t source);
-
         // Liest die Bandpass-Koeffizienten der 4 Diagnose-Blöcke aus dem DSP und berechnet die
         // Mittenfrequenzen in Hz (0 = nicht lesbar). Reihenfolge: preL, preR, postL, postR.
         void readRtaFrequencies(float freqs[4][NUM_RTA_BANDS]);
-        float getLdB();
-        float getRdB();
 
         // Messwerte einmal aus dem DSP lesen (danach getBinary() für Bluetooth)
         void refresh();

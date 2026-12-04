@@ -71,17 +71,10 @@ export function createDspApi(transport) {
                 ...(table && {
                     level: table.level.toFixed(1), mic: table.mic.toFixed(1), micOffset: table.micOffset.toFixed(1),
                     bandLevels: numberList(table.bandLevels), bandMics: numberList(table.bandMics),
-                    ...(table.bandRaws.length && { bandRaws: numberList(table.bandRaws, 8) })
+                    bandRaws: numberList(table.bandRaws, 5)
                 })
             });
         },
-
-        // Pegel-Abgleich: { meterL, meterR, out: [L, R], rms: [L, R], held: [L, R] } eines Bands am Ausgang
-        async readRawLevels(band) {
-            return (await transport.request('/rtaRaw', { band })).json;
-        },
-        setRtaScale: ({ source, logarithmic, scale, offset }) =>
-            send('/rtaScale', { source, log: logarithmic ? 1 : 0, scale: scale.toFixed(4), offset: offset.toFixed(3) }),
 
         // Hörschwelle je Band in dB SPL (für die Diagnose)
         setHearing: thresholds => send('/hearing', { thresholds: numberList(thresholds) })

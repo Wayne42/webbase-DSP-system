@@ -7,7 +7,6 @@ import { BENEFIT, RTA_DEFAULT_FREQUENCIES, RTA_MAX_VALID_DB } from '../config.js
 import { $, setStatus } from './dom.js';
 import { computeBenefit } from '../logic/benefit.js';
 import { bandOffsets } from '../logic/calibration.js';
-import { RAW_SOURCE_NAMES } from '../logic/level-fit.js';
 import { formatFreq, formatRaw } from '../logic/numbers.js';
 import { checkFrequencies, combineChannels, computeRows } from '../logic/rta.js';
 import { PREF_KEYS, preferences } from '../state/preferences.js';
@@ -23,13 +22,9 @@ export function initDiagnosis({ store, actions }) {
     let freqs = RTA_DEFAULT_FREQUENCIES;
     let frozen = false;
     let slowRows = null; // stark geglättete Pegel für den Nutzen, damit die Zahlen ruhig stehen
-    // dBFS gibt es nur nach dem Pegel-Abgleich, dB am Hörplatz zusätzlich nur mit der Messtabelle
-    const unitAvailable = {
-        raw: () => true,
-        dbfs: () => !!store.get().rtaScale,
-        spl: () => !!store.get().rtaScale && !!bandOffsets(store.get().calibration)
-    };
-    const unit = () => (unitAvailable[wantedUnit] && unitAvailable[wantedUnit]() ? wantedUnit : 'raw');
+    // dB am Hörplatz gibt es nur mit der Messtabelle
+    const splAvailable = () => !!bandOffsets(store.get().calibration);
+    const unit = () => (wantedUnit === 'spl' && !splAvailable() ? 'dbfs' : wantedUnit);
     // Am Hörplatz zählt, was aus beiden Lautsprechern zusammen ankommt
     const offsets = () => (unit() === 'spl' ? bandOffsets(store.get().calibration) : null);
     const chart = createLiveLevels({
@@ -61,7 +56,7 @@ export function initDiagnosis({ store, actions }) {
         slowRows = computeRows(pre, post, slowRows, muted, BENEFIT.smoothing);
         renderBenefit();
         if (Object.values(Rta).flat().some(value => value > RTA_MAX_VALID_DB)) {
-            setStatus(statusId, 'Werte über 0 dBFS sind hier nicht möglich, die Umrechnung stimmt also nicht. Bitte „Pegel abgleichen“ oder den Rohwert ansehen.', 'warn');
+            setStatus(statusId, 'Werte über 0 dBFS sind hier nicht möglich, die Umrechnung passt also nicht zum Programm im DSP (logic/dsp-levels.js).', 'warn');
         } else if (muted) setStatus(statusId, 'Der Ausgang ist stumm geschaltet, deshalb fehlt „nachher“.', 'info');
         else if (rows.every(row => row.pre === null)) setStatus(statusId, 'Kein Eingangssignal. Die Linien erscheinen, sobald Musik läuft.', 'info');
         else setStatus(statusId, '', 'info');
@@ -113,20 +108,19 @@ export function initDiagnosis({ store, actions }) {
 
     // Nach jeder Änderung von Einheit, Kanal, Messtabelle oder Hörschwelle: nicht mit den alten Werten glätten
     function applyView() {
-        const { calibration, hearing, rtaScale } = store.get();
+        const { calibration, hearing } = store.get();
         const toSpl = offsets();
         const raw = unit() === 'raw';
-        const available = unitAvailable.spl();
+        const available = splAvailable();
         setPressed(unitButtons, button => button.dataset.unit === unit());
         setPressed(channelButtons, button => button.dataset.channel === channel);
-        unitButtons.forEach(button => { button.disabled = !unitAvailable[button.dataset.unit](); });
+        unitButtons.forEach(button => { button.disabled = button.dataset.unit === 'spl' && !available; });
         $('rtaChannels').hidden = !!toSpl;
         $('rtaUnitMissing').hidden = available;
         $('rtaHint').textContent = toSpl
             ? `Lautstärke an deinem Platz in dB, „vorher“ heißt: ohne Hörhilfe.${hearing ? ' Gestrichelt: ab hier hörst du etwas.' : ''}`
-            : raw ? 'Zahlen genau so, wie sie im DSP stehen, ohne Umrechnung. Das sind keine dB, positive Werte sind hier normal.'
+            : raw ? 'Zahlen genau so, wie sie im DSP stehen, ohne Umrechnung. 30 entspricht 0 dBFS, 1 mehr sind 3 dB mehr.'
             : 'Pegel in dBFS, unten je Band die Änderung in dB.';
-        $('rawSource').textContent = RAW_SOURCE_NAMES[rtaScale ? rtaScale.source : 0];
         chart.setScale(toSpl, toSpl ? hearing : null, raw);
         slowRows = null;
         render();
@@ -144,7 +138,7 @@ export function initDiagnosis({ store, actions }) {
         preferences.set(PREF_KEYS.rtaChannel, channel);
         applyView();
     }));
-    store.subscribe(applyView, ['calibration', 'hearing', 'rtaScale']);
+    store.subscribe(applyView, ['calibration', 'hearing']);
 
     // Bandfrequenzen aus dem DSP (zeigt auch, ob das Lesen per SPI klappt)
     store.subscribe(({ rtaFreqs }) => {
@@ -158,28 +152,6 @@ export function initDiagnosis({ store, actions }) {
         else if (check.mismatch) problem = 'Achtung: Die 4 Diagnose-Blöcke im DSP haben unterschiedliche Frequenzen.';
         setStatus('rtaFreqInfo', problem, 'warn');
     }, ['rtaFreqs']);
-
-    // Pegel-Abgleich: Ohne ihn gibt es nur Rohwerte
-    const scaleButton = $('rtaScaleStart');
-    store.subscribe(({ rtaScale }) => setStatus('rtaScaleStatus', rtaScale ? '' : 'Für dBFS müssen die Pegel einmal abgeglichen werden.', 'info'), ['rtaScale']);
-    scaleButton.addEventListener('click', async () => {
-        if (!actions.isConnected()) {
-            setStatus('rtaScaleStatus', 'Bitte zuerst per Bluetooth verbinden.', 'error');
-            return;
-        }
-        scaleButton.disabled = true;
-        try {
-            await actions.calibrateLevels({ onProgress: part => setStatus('rtaScaleStatus', `Leise Testtöne laufen … ${Math.round(part * 100)} %`, 'info') });
-            await actions.loadSettings(); // der ESP32 verwirft eine Messtabelle mit der alten Umrechnung
-            applyView(); // nicht mit den alten Werten glätten
-            setStatus('rtaScaleStatus', '✓ Abgeglichen und auf dem ESP32 gespeichert', 'ok');
-        } catch (err) {
-            setStatus('rtaScaleStatus', err.message, 'error');
-        } finally {
-            actions.stopTestSignal();
-            scaleButton.disabled = false;
-        }
-    });
 
     const freezeButton = $('rtaFreeze');
     freezeButton.addEventListener('click', () => {
