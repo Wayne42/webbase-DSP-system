@@ -42,7 +42,8 @@ export function initDiagBypass({ api, store, filterChips }) {
         const current = store.get().diagBypass;
         send({ ...current, [btn.dataset.bypass]: !current[btn.dataset.bypass] });
     }));
-    const all = value => Object.fromEntries(Object.keys(BYPASS_NAMES).map(key => [key, value]));
+    // Der PreGain hat hier keinen Knopf, ihn umgeht nur der Vergleich im Hörtest
+    const all = value => ({ ...Object.fromEntries(Object.keys(BYPASS_NAMES).map(key => [key, value])), pre: false });
     $('bypassAll').addEventListener('click', () => send(all(true)));
     $('bypassNone').addEventListener('click', () => send(all(false)));
 

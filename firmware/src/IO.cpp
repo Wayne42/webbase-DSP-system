@@ -232,6 +232,7 @@ void GlobalData::Mute::setHasChanged(bool value) { hasChanged = value; }
 
 uint8_t GlobalData::Mute::getMute() const { return mute; }
 void GlobalData::Mute::setMute(uint8_t value) { mute = value; }
+void GlobalData::Mute::setTestSignalActive(bool value) { testSignalActive = value; }
 
 uint16_t GlobalData::Mute::getSlewMode() const { return slewMode; }
 void GlobalData::Mute::setSlewMode(uint16_t value) { slewMode = value; }
@@ -244,13 +245,14 @@ uint8_t GlobalData::Mute::getParameterCount() const { return parameterCount; }
 
 void GlobalData::Mute::writeRegister()
 {
+    const float value = testSignalActive ? 0.0f : mute;
 
     // Write Ch1 Mute  and Slew
-    dspWriteRegister_8_24(dspAdressMuteCh1, static_cast<uint32_t>(mute));
+    dspWriteRegister_8_24(dspAdressMuteCh1, value);
     // dspWriteRegisterFixPoint(dspAdressSlewMCh1, static_cast<uint32_t>(slewMode));
 
     // Write Ch2 Mute and Slew
-    dspWriteRegister_8_24(dspAdressMuteCh2, static_cast<uint32_t>(mute));
+    dspWriteRegister_8_24(dspAdressMuteCh2, value);
     // dspWriteRegisterFixPoint(dspAdressSlewMCh2, static_cast<uint32_t>(slewMode));
 }
 
@@ -331,6 +333,7 @@ uint8_t GlobalData::Gain::getParameterCount() const { return parameterCount; }
 
 void GlobalData::Gain::writeSafeloadRegister()
 {
+    const float value = diagBypass ? 1.0f : gainLinear;
     auto *safeload = globalData->getSafeloadPtr();
 
     if (safeload == nullptr)
@@ -347,7 +350,7 @@ void GlobalData::Gain::writeSafeloadRegister()
     // Write Filter Ch1
 
     //  Daten schreiben in die Safeload Register spätere Adressen für Data aufsteigend
-    dspWriteRegister_8_24(safeload->getDSPAdressSafeloadData0(), gainLinear);
+    dspWriteRegister_8_24(safeload->getDSPAdressSafeloadData0(), value);
 
     // Erste Adresse übergeben wird dann intern hochgezählt bis a2 liegen hintereinander die Adressen
     dspWriteSafeloadAdressRegister(dspAdressGainCh1);
@@ -363,7 +366,7 @@ void GlobalData::Gain::writeSafeloadRegister()
     // Write Filter Ch2
 
     //  Daten schreiben in die Safeload Register spätere Adressen für Data aufsteigend
-    dspWriteRegister_8_24(safeload->getDSPAdressSafeloadData0(), gainLinear);
+    dspWriteRegister_8_24(safeload->getDSPAdressSafeloadData0(), value);
 
     // Erste Adresse übergeben wird dann intern hochgezählt bis a2 liegen hintereinander die Adressen
     dspWriteSafeloadAdressRegister(dspAdressGainCh2);

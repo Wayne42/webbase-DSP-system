@@ -77,11 +77,8 @@ export function initFilters({ api, store }) {
         if (!settings) return;
         settings.filters.slice(0, FILTER_COUNT).forEach((saved, i) => {
             const filter = filters[i];
-            if (saved.configured) {
-                filter.parts.freq.value = saved.freq;
-                filter.parts.gain.value = saved.gain;
-                filter.parts.q.value = saved.q;
-            }
+            // nicht eingestellt (z. B. nach dem Zurücksetzen): Felder leer, es gelten die Platzhalter
+            ['freq', 'gain', 'q'].forEach(key => { filter.parts[key].value = saved.configured ? saved[key] : ''; });
             showBypass(filter, saved.bypass === 1);
         });
     }, ['settings']);

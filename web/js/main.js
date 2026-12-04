@@ -26,10 +26,9 @@ import { initCompressor } from './ui/compressor.js';
 import { initDiagnosis } from './ui/diagnosis.js';
 import { initDiagBypass } from './ui/diag-bypass.js';
 import { initNavigation } from './ui/navigation.js';
-import { initHearingTest } from './ui/hearing-test.js';
-import { initCalibration } from './ui/calibration.js';
+import { initFitting } from './ui/fitting.js';
 
-const NO_BYPASS = { eq: false, comp: false, exp: false, limiter: false };
+const NO_BYPASS = { pre: false, eq: false, comp: false, exp: false, limiter: false };
 
 const transport = createBleTransport();
 const api = createDspApi(transport);
@@ -53,6 +52,7 @@ const store = createStore({
 // -------------------------------------
 const actions = {
     isConnected: () => transport.isReady(),
+    connect: () => transport.connect(),
 
     // Alle Einstellungen vom ESP32 holen (der ESP32 ist die einzige Quelle)
     async loadSettings() {
@@ -74,6 +74,13 @@ const actions = {
             console.error('Einstellungen konnten nicht geladen werden:', err);
             store.set({ loading: false, loadError: err.message });
         }
+    },
+
+    // Klang zurücksetzen und die Anzeige auf den neuen Stand bringen
+    async resetAll() {
+        const text = await api.reset();
+        await actions.loadSettings();
+        return text;
     },
 
     reloadSettingsIfConnected() {
@@ -123,9 +130,8 @@ initSystem(deps);
 initCompressor(deps);
 initDiagnosis(deps);
 initDiagBypass({ ...deps, filterChips: filters.chips });
+initFitting(deps);
 initNavigation(deps); // nach initFilters (Sprung-Chips)
-initHearingTest(deps);
-initCalibration(deps);
 
 // -------------------------------------
 // PWA: Service Worker (nur über https oder localhost)

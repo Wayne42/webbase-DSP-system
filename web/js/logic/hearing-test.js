@@ -1,32 +1,63 @@
 // -------------------------------------
-// Hörtest: Berechnungen ohne Darstellung und ohne Audio
+// Hörtest: Suche der Hörschwelle in festen Stufen (wie in der Audiometrie üblich)
+//   gehört -> 10 dB leiser, nicht gehört -> 5 dB lauter.
+//   Hörschwelle = leisester Pegel, der beim Lauterwerden zweimal gehört wurde.
 // -------------------------------------
 
-import { GAIN_LIMIT_DB, HEARING_TEST } from '../config.js';
+import { HEARING_TEST } from '../config.js';
 import { clamp } from './numbers.js';
 
-// Lautstärke der Rampe nach elapsedSec Sekunden (dBFS)
-export function rampLevel(elapsedSec) {
-    return clamp(HEARING_TEST.levelMinDb + elapsedSec * HEARING_TEST.rampDbPerSec,
-        HEARING_TEST.levelMinDb, HEARING_TEST.levelMaxDb);
+const MAX_TONES = 30; // Notbremse bei sehr widersprüchlichen Antworten
+
+// Pegelbereich für ein Band (dBFS). bandOffset: dB SPL am Hörplatz = Pegel + bandOffset
+export function testRange(bandOffset) {
+    const max = Math.min(HEARING_TEST.levelMaxDb, Math.floor(HEARING_TEST.maxSpl - bandOffset));
+    const start = clamp(Math.round(HEARING_TEST.startSpl - bandOffset), HEARING_TEST.levelMinDb, max);
+    return { min: HEARING_TEST.levelMinDb, max, start };
 }
 
-// Dauer der Rampe von leise bis laut in Sekunden
-export const rampDuration = () => (HEARING_TEST.levelMaxDb - HEARING_TEST.levelMinDb) / HEARING_TEST.rampDbPerSec;
+// level(): nächster Pegel; answer(gehört); result(): null, solange der Test läuft,
+// sonst { level, notHeard } (notHeard = auch der lauteste Ton wurde nicht gehört)
+export function createThresholdSearch({ min, max, start }) {
+    let level = start;
+    let searching = false; // false: noch lauter werden, bis der erste Ton gehört wird
+    let cameFromBelow = false;
+    let missedAtMax = 0;
+    let tones = 0;
+    let result = null;
+    const heardRising = new Map(); // Pegel -> wie oft beim Lauterwerden gehört
+    let lowestHeard = null;
 
-// Zufällige Pause vor jedem Ton (damit man nicht "mitzählt")
+    return {
+        level: () => level,
+        result: () => result,
+        answer(heard) {
+            if (result) return;
+            tones++;
+            if (heard) {
+                lowestHeard = lowestHeard === null ? level : Math.min(lowestHeard, level);
+                if (searching && (cameFromBelow || level === min)) {
+                    const count = (heardRising.get(level) || 0) + 1;
+                    heardRising.set(level, count);
+                    if (count >= 2) { result = { level, notHeard: false }; return; }
+                }
+                searching = true;
+                cameFromBelow = false;
+                level = Math.max(min, level - HEARING_TEST.stepDownDb);
+            } else {
+                if (level === max && ++missedAtMax >= 2) { result = { level: max, notHeard: true }; return; }
+                cameFromBelow = true;
+                level = Math.min(max, level + (searching ? HEARING_TEST.stepUpDb : HEARING_TEST.stepDownDb));
+            }
+            if (tones >= MAX_TONES) {
+                result = lowestHeard === null ? { level: max, notHeard: true } : { level: lowestHeard, notHeard: false };
+            }
+        }
+    };
+}
+
 export const randomPauseMs = () => HEARING_TEST.pauseMinMs + Math.random() * (HEARING_TEST.pauseMaxMs - HEARING_TEST.pauseMinMs);
 
-// Gain pro Frequenz: Differenz zur besten (leisesten) Hörschwelle, begrenzt auf maxBoost.
-// thresholds: Hörschwelle pro Frequenz in dBFS oder null (nicht gemessen)
-export function computeFilterGains(thresholds, maxBoostDb) {
-    const measured = thresholds.filter(t => t !== null);
-    const reference = measured.length ? Math.min(...measured) : 0;
-    return thresholds.map(t => (t === null ? 0 : clamp(t - reference, 0, maxBoostDb)));
-}
-
-// Pre Gain aus der Hörschwelle des Rauschens: Die Schwelle soll nach dem Pre Gain bei
-// noiseTargetDb liegen. Beispiel: gehört bei -40 dBFS, Ziel -60 dBFS -> +20 dB (in 0,5-dB-Schritten)
-export function preGainFromThreshold(thresholdDb) {
-    return clamp(Math.round((thresholdDb - HEARING_TEST.noiseTargetDb) * 2) / 2, -GAIN_LIMIT_DB, GAIN_LIMIT_DB);
-}
+// Wie verlässlich war der Test? repeatDiff: Unterschied zwischen erster und zweiter Messung bei 1 kHz (dB)
+export const isUnsure = ({ repeatDiff, falseClicks }) =>
+    Math.abs(repeatDiff) > HEARING_TEST.maxRepeatDiffDb || falseClicks > HEARING_TEST.maxFalseClicks;

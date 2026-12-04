@@ -2,7 +2,7 @@
 // Strategie "Netz zuerst": online gibt es immer die neueste Version, offline die zuletzt geladene.
 // Neue Dateien der Weboberfläche hier eintragen, damit sie offline verfügbar sind.
 
-const CACHE = 'dsp-hoergeraet-v4'; // erhöhen, wenn sich die Dateiliste ändert
+const CACHE = 'dsp-hoergeraet-v5'; // erhöhen, wenn sich die Dateiliste ändert
 const FILES = [
     './',
     'index.html',
@@ -10,8 +10,12 @@ const FILES = [
     'js/config.js',
     'js/logic/calibration.js',
     'js/logic/compressor.js',
+    'js/logic/eq-design.js',
+    'js/logic/fitting.js',
     'js/logic/hearing-test.js',
     'js/logic/levels.js',
+    'js/services/noise-threshold.js',
+    'js/logic/noise-threshold.js',
     'js/logic/numbers.js',
     'js/logic/rta.js',
     'js/logic/validation.js',
@@ -20,9 +24,11 @@ const FILES = [
     'js/services/ble-protocol.js',
     'js/services/ble-transport.js',
     'js/services/dsp-api.js',
+    'js/services/room-measurement.js',
+    'js/services/threshold-test.js',
     'js/state/preferences.js',
     'js/state/store.js',
-    'js/ui/calibration.js',
+    'js/ui/charts/boost-chart.js',
     'js/ui/charts/compressor-chart.js',
     'js/ui/charts/rta-charts.js',
     'js/ui/compressor.js',
@@ -31,8 +37,9 @@ const FILES = [
     'js/ui/diagnosis.js',
     'js/ui/dom.js',
     'js/ui/filters.js',
+    'js/ui/fitting-explanation.js',
+    'js/ui/fitting.js',
     'js/ui/gains.js',
-    'js/ui/hearing-test.js',
     'js/ui/limiter.js',
     'js/ui/meter.js',
     'js/ui/mute-and-system.js',

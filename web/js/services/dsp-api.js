@@ -38,10 +38,25 @@ export function createDspApi(transport) {
 
         applyAll: () => send('/applyAll', {}),
 
-        // bypass = { eq, comp, exp, limiter } (true/false), wird nicht gespeichert
+        // Klang auf neutral (alles 0 dB bzw. aus, Limiter bleibt an). Die Kalibrierung bleibt erhalten.
+        reset: () => send('/reset', {}),
+
+        // bypass = { pre, eq, comp, exp, limiter } (true/false), wird nicht gespeichert
         setDiagBypass: bypass => send('/diagBypass', {
-            eq: bypass.eq ? 1 : 0, comp: bypass.comp ? 1 : 0, exp: bypass.exp ? 1 : 0, limiter: bypass.limiter ? 1 : 0
+            pre: bypass.pre ? 1 : 0, eq: bypass.eq ? 1 : 0, comp: bypass.comp ? 1 : 0, exp: bypass.exp ? 1 : 0, limiter: bypass.limiter ? 1 : 0
         }),
+
+        // Testton aus dem DSP. type = 'sine' | 'noise' | 'band', level in dBFS (sine: Spitze, sonst ungefähr RMS),
+        // channel = 'L' | 'R' | 'LR', freq bei 'sine' und 'band', hold: Musik danach stumm lassen (nächster Ton folgt).
+        // Der ESP32 schaltet nach durationMs selbst ab.
+        startTestSignal({ type, freq, level, channel = 'LR', durationMs, hold = false }) {
+            const args = { type, level, channel, duration: durationMs, hold: hold ? 1 : 0 };
+            if (type !== 'noise') args.freq = freq;
+            return send('/testSignal', args);
+        },
+        // Musik stumm, kein Ton
+        startSilence: durationMs => send('/testSignal', { type: 'silence', duration: durationMs }),
+        stopTestSignal: () => send('/testSignal', { type: 'off' }),
 
         // offset = null löscht die Kalibrierung
         setCalibration: offset => send('/calibration',

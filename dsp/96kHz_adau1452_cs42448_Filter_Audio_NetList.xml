@@ -17,151 +17,192 @@
 <NetList>
     <IC name=" IC 1 " type="ADAU1452">
         <Schematic>
-            <Algorithm name="ICInputADAU145X1" friendlyname="ADAU145x Inputs 0-15 " cell="Input_1R-0L " location="{X=-85, Y=390.6575} " Growth="16 " GrowthB="0 " FS="96000">
-                <Link pin="O_C9_A0_P1_out" dir="out" link="Link30" />
-                <Link pin="O_C9_A0_P2_out" dir="out" link="Link32" />
+            <Algorithm name="ICInputADAU145X1" friendlyname="ADAU145x Inputs 0-15 " cell="Input_1R-0L " location="{X=-195, Y=372.8493} " Growth="16 " GrowthB="0 " FS="48000">
+                <Link pin="O_C9_A0_P1_out" dir="out" link="Link22" />
+                <Link pin="O_C9_A0_P2_out" dir="out" link="Link29" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3004" friendlyname="Pass thru S300 " cell="Left_Before " location="{X=308, Y=1204.851} " Growth="8 " GrowthB="0">
-                <Link pin="I_C271_A0_P1_in" dir="in" link="Link30" />
-                <Link pin="O_C271_A0_P2_out" dir="out" link="Link31" />
+            <Algorithm name="SinePhaseGainAlgS3001" friendlyname="Sin Tone with Initial Phase " cell="Test_Sinus " location="{X=1428, Y=368.0496} " Growth="2 " GrowthB="0 " FS="48000">
+                <Link pin="O_C93_A0_P1_out" dir="out" link="Link35" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3005" friendlyname="Pass thru S300 " cell="Right_Before " location="{X=318, Y=1427.617} " Growth="8 " GrowthB="0">
-                <Link pin="I_C274_A0_P1_in" dir="in" link="Link32" />
-                <Link pin="O_C274_A0_P2_out" dir="out" link="Link33" />
+            <Algorithm name="WhiteNAlgS3001" friendlyname="White Noise " cell="Test_White_Noise " location="{X=1480, Y=462.048} " Growth="0 " GrowthB="0 " FS="48000">
+                <Link pin="O_C97_A0_P1_out" dir="out" link="Link36" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg2" friendlyname="Gain (HW slew) " cell="Ch1_PreGain " location="{X=60, Y=329.8127} " Growth="1 " GrowthB="0">
-                <Link pin="I_C100_A0_P1_in" dir="in" link="Link31" />
-                <Link pin="O_C100_A0_P2_out" dir="out" link="Link25" />
+            <Algorithm name="LevelDetGrowS3004" friendlyname="Pass thru S300 " cell="Ch1_Before " location="{X=-127, Y=125.1244} " Growth="7 " GrowthB="0">
+                <Link pin="I_C271_A0_P1_in" dir="in" link="Link22" />
+                <Link pin="O_C271_A0_P2_out" dir="out" link="Link23" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg3" friendlyname="Gain (HW slew) " cell="Ch2_PreGain " location="{X=73, Y=471.0797} " Growth="1 " GrowthB="0">
-                <Link pin="I_C439_A0_P1_in" dir="in" link="Link33" />
-                <Link pin="O_C439_A0_P2_out" dir="out" link="Link26" />
+            <Algorithm name="LevelDetGrowS3002" friendlyname="Pass thru S300 " cell="Ch2_Before " location="{X=-124, Y=576.1244} " Growth="7 " GrowthB="0">
+                <Link pin="I_C71_A0_P1_in" dir="in" link="Link29" />
+                <Link pin="O_C71_A0_P2_out" dir="out" link="Link30" />
             </Algorithm>
-            <Algorithm name="RMS4BandCompS300Alg1" friendlyname="4 Band RMS Compressor " cell="ChX_Multiband_Compressor " location="{X=174, Y=686.2877} " Growth="2 " GrowthB="0">
-                <Link pin="I_C203_A0_P1_in" dir="in" link="Link25" />
-                <Link pin="I_C203_A0_P3_in" dir="in" link="Link26" />
-                <Link pin="O_C203_A0_P2_out" dir="out" link="Link27" />
-                <Link pin="O_C203_A0_P4_out" dir="out" link="Link28" />
+            <Algorithm name="PinkFAlgS3001" friendlyname="Pink Noise Filter " cell="Pink Flt1 " location="{X=1574, Y=418} " Growth="0 " GrowthB="0">
+                <Link pin="I_C138_A0_P1_in" dir="in" link="Link36" />
+                <Link pin="O_C138_A0_P2_out" dir="out" link="Link45" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg3" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter1_ESPCoeffCalculation_with Slew " location="{X=364, Y=303.2273} " Growth="1 " GrowthB="1">
-                <Link pin="I_C128_A0_P1_in" dir="in" link="Link27" />
-                <Link pin="O_C128_A0_P2_out" dir="out" link="Link2" />
+            <Algorithm name="HWGainADAU145XAlg2" friendlyname="Gain (HW slew) " cell="Ch1_PreGain " location="{X=124, Y=344.1815} " Growth="1 " GrowthB="0">
+                <Link pin="I_C100_A0_P1_in" dir="in" link="Link23" />
+                <Link pin="O_C100_A0_P2_out" dir="out" link="Link28" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg5" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter1_ESPCoeffCalculation_with Slew " location="{X=363, Y=506.894} " Growth="1 " GrowthB="1">
-                <Link pin="I_C436_A0_P1_in" dir="in" link="Link28" />
+            <Algorithm name="HWGainADAU145XAlg3" friendlyname="Gain (HW slew) " cell="Ch2_PreGain " location="{X=124, Y=411.3215} " Growth="1 " GrowthB="0">
+                <Link pin="I_C439_A0_P1_in" dir="in" link="Link30" />
+                <Link pin="O_C439_A0_P2_out" dir="out" link="Link27" />
+            </Algorithm>
+            <Algorithm name="EQGenFilterDPS300Alg1" friendlyname="Multi-Channel - Double Precision " cell="Test_Band " location="{X=1709, Y=499} " Growth="2 " GrowthB="1">
+                <Link pin="I_C279_A0_P1_in" dir="in" link="Link45" />
+                <Link pin="O_C279_A0_P2_out" dir="out" link="Link46" />
+            </Algorithm>
+            <Algorithm name="AdderAlg145X1" friendlyname="Addition " cell="Sum_Test " location="{X=1690, Y=396} " Growth="2 " GrowthB="0">
+                <Link pin="I_C141_A0_P2_in" dir="in" link="Link35" />
+                <Link pin="I_C141_A0_P3_in" dir="in" link="Link46" />
+                <Link pin="O_C141_A0_P1_out" dir="out" link="Link39" />
+            </Algorithm>
+            <Algorithm name="RMS4BandCompS300Alg1" friendlyname="4 Band RMS Compressor " cell="ChX_Multiband_Compressor " location="{X=224, Y=386.2538} " Growth="2 " GrowthB="0">
+                <Link pin="I_C203_A0_P1_in" dir="in" link="Link28" />
+                <Link pin="I_C203_A0_P3_in" dir="in" link="Link27" />
+                <Link pin="O_C203_A0_P2_out" dir="out" link="Link26" />
+                <Link pin="O_C203_A0_P4_out" dir="out" link="Link20" />
+            </Algorithm>
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg5" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter1_ESPCoeffCalculation_with Slew " location="{X=284, Y=442.894} " Growth="1 " GrowthB="1">
+                <Link pin="I_C436_A0_P1_in" dir="in" link="Link20" />
                 <Link pin="O_C436_A0_P2_out" dir="out" link="Link4" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg1" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter2_ESPCoeffCalculation_with Slew " location="{X=472, Y=194.4495} " Growth="1 " GrowthB="1">
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg3" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter1_ESPCoeffCalculation_with Slew " location="{X=283, Y=297.2273} " Growth="1 " GrowthB="1">
+                <Link pin="I_C128_A0_P1_in" dir="in" link="Link26" />
+                <Link pin="O_C128_A0_P2_out" dir="out" link="Link2" />
+            </Algorithm>
+            <Algorithm name="HWGainADAU145XAlg7" friendlyname="Gain (HW slew) " cell="Test_Gain " location="{X=1752, Y=387.0334} " Growth="1 " GrowthB="0">
+                <Link pin="I_C208_A0_P1_in" dir="in" link="Link39" />
+                <Link pin="O_C208_A0_P2_out" dir="out" link="Link47" />
+            </Algorithm>
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg1" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter2_ESPCoeffCalculation_with Slew " location="{X=338, Y=212.2149} " Growth="1 " GrowthB="1">
                 <Link pin="I_C118_A0_P1_in" dir="in" link="Link2" />
                 <Link pin="O_C118_A0_P2_out" dir="out" link="Link0" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg6" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter2_ESPCoeffCalculation_with Slew " location="{X=455, Y=430.2273} " Growth="1 " GrowthB="1">
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg6" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter2_ESPCoeffCalculation_with Slew " location="{X=341, Y=527.2273} " Growth="1 " GrowthB="1">
                 <Link pin="I_C442_A0_P1_in" dir="in" link="Link4" />
                 <Link pin="O_C442_A0_P2_out" dir="out" link="Link3" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg2" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter3_ESPCoeffCalculation_with Slew " location="{X=509, Y=322.8939} " Growth="1 " GrowthB="1">
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg2" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter3_ESPCoeffCalculation_with Slew " location="{X=387, Y=125.9433} " Growth="1 " GrowthB="1">
                 <Link pin="I_C121_A0_P1_in" dir="in" link="Link0" />
                 <Link pin="O_C121_A0_P2_out" dir="out" link="Link1" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg7" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter3_ESPCoeffCalculation_with Slew " location="{X=546, Y=521.8939} " Growth="1 " GrowthB="1">
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg7" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter3_ESPCoeffCalculation_with Slew " location="{X=398, Y=607.968} " Growth="1 " GrowthB="1">
                 <Link pin="I_C445_A0_P1_in" dir="in" link="Link3" />
                 <Link pin="O_C445_A0_P2_out" dir="out" link="Link5" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg4" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter4_ESPCoeffCalculation_with Slew " location="{X=614, Y=204.3384} " Growth="1 " GrowthB="1">
+            <Algorithm name="MuteHWSlewAlgADAU145X3" friendlyname="Mute (HW slew) " cell="Test_Mute_R " location="{X=1306, Y=740.5047} " Growth="1 " GrowthB="0">
+                <Link pin="I_C213_A0_P1_in" dir="in" link="Link47" />
+                <Link pin="O_C213_A0_P2_out" dir="out" link="Link41" />
+            </Algorithm>
+            <Algorithm name="MuteHWSlewAlgADAU145X4" friendlyname="Mute (HW slew) " cell="Test_Mute_L " location="{X=1272, Y=84.38126} " Growth="1 " GrowthB="0">
+                <Link pin="I_C224_A0_P1_in" dir="in" link="Link47" />
+                <Link pin="O_C224_A0_P2_out" dir="out" link="Link42" />
+            </Algorithm>
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg4" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter4_ESPCoeffCalculation_with Slew " location="{X=448, Y=45.07913} " Growth="1 " GrowthB="1">
                 <Link pin="I_C124_A0_P1_in" dir="in" link="Link1" />
-                <Link pin="O_C124_A0_P2_out" dir="out" link="Link12" />
+                <Link pin="O_C124_A0_P2_out" dir="out" link="Link11" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg8" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter4_ESPCoeffCalculation_with Slew " location="{X=590, Y=415.7828} " Growth="1 " GrowthB="1">
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg8" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter4_ESPCoeffCalculation_with Slew " location="{X=453, Y=689.6223} " Growth="1 " GrowthB="1">
                 <Link pin="I_C448_A0_P1_in" dir="in" link="Link5" />
-                <Link pin="O_C448_A0_P2_out" dir="out" link="Link7" />
+                <Link pin="O_C448_A0_P2_out" dir="out" link="Link6" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg9" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter5_ESPCoeffCalculation_with Slew " location="{X=707, Y=544.6717} " Growth="1 " GrowthB="1">
-                <Link pin="I_C0_A0_P1_in" dir="in" link="Link7" />
-                <Link pin="O_C0_A0_P2_out" dir="out" link="Link8" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg9" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter5_ESPCoeffCalculation_with Slew " location="{X=494, Y=434.7828} " Growth="1 " GrowthB="1">
+                <Link pin="I_C0_A0_P1_in" dir="in" link="Link6" />
+                <Link pin="O_C0_A0_P2_out" dir="out" link="Link7" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg13" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter5_ESPCoeffCalculation_with Slew " location="{X=669, Y=328.7828} " Growth="1 " GrowthB="1">
-                <Link pin="I_C48_A0_P1_in" dir="in" link="Link12" />
-                <Link pin="O_C48_A0_P2_out" dir="out" link="Link13" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg13" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter5_ESPCoeffCalculation_with Slew " location="{X=491, Y=293.8446} " Growth="1 " GrowthB="1">
+                <Link pin="I_C48_A0_P1_in" dir="in" link="Link11" />
+                <Link pin="O_C48_A0_P2_out" dir="out" link="Link12" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg10" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter6_ESPCoeffCalculation_with Slew " location="{X=792, Y=411.3383} " Growth="1 " GrowthB="1">
-                <Link pin="I_C7_A0_P1_in" dir="in" link="Link8" />
-                <Link pin="O_C7_A0_P2_out" dir="out" link="Link9" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg10" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter6_ESPCoeffCalculation_with Slew " location="{X=557, Y=518.6964} " Growth="1 " GrowthB="1">
+                <Link pin="I_C7_A0_P1_in" dir="in" link="Link7" />
+                <Link pin="O_C7_A0_P2_out" dir="out" link="Link8" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg16" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter6_ESPCoeffCalculation_with Slew " location="{X=752, Y=206.5606} " Growth="1 " GrowthB="1">
-                <Link pin="I_C57_A0_P1_in" dir="in" link="Link13" />
-                <Link pin="O_C57_A0_P2_out" dir="out" link="Link14" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg16" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter6_ESPCoeffCalculation_with Slew " location="{X=544, Y=211.0915} " Growth="1 " GrowthB="1">
+                <Link pin="I_C57_A0_P1_in" dir="in" link="Link12" />
+                <Link pin="O_C57_A0_P2_out" dir="out" link="Link13" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg11" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter7_ESPCoeffCalculation_with Slew " location="{X=878, Y=540.2272} " Growth="1 " GrowthB="1">
-                <Link pin="I_C31_A0_P1_in" dir="in" link="Link9" />
-                <Link pin="O_C31_A0_P2_out" dir="out" link="Link10" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg11" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter7_ESPCoeffCalculation_with Slew " location="{X=618, Y=599.1285} " Growth="1 " GrowthB="1">
+                <Link pin="I_C31_A0_P1_in" dir="in" link="Link8" />
+                <Link pin="O_C31_A0_P2_out" dir="out" link="Link9" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg15" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter7_ESPCoeffCalculation_with Slew " location="{X=839, Y=324.3383} " Growth="1 " GrowthB="1">
-                <Link pin="I_C54_A0_P1_in" dir="in" link="Link14" />
-                <Link pin="O_C54_A0_P2_out" dir="out" link="Link15" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg15" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter7_ESPCoeffCalculation_with Slew " location="{X=599, Y=128.8569} " Growth="1 " GrowthB="1">
+                <Link pin="I_C54_A0_P1_in" dir="in" link="Link13" />
+                <Link pin="O_C54_A0_P2_out" dir="out" link="Link14" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg12" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter8_ESPCoeffCalculation_with Slew " location="{X=931, Y=428.005} " Growth="1 " GrowthB="1">
-                <Link pin="I_C35_A0_P1_in" dir="in" link="Link10" />
-                <Link pin="O_C35_A0_P2_out" dir="out" link="Link11" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg12" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch2_Filter8_ESPCoeffCalculation_with Slew " location="{X=672, Y=684.7457} " Growth="1 " GrowthB="1">
+                <Link pin="I_C35_A0_P1_in" dir="in" link="Link9" />
+                <Link pin="O_C35_A0_P2_out" dir="out" link="Link10" />
             </Algorithm>
-            <Algorithm name="EQS300MultiDPHWSlewP1Alg14" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter8_ESPCoeffCalculation_with Slew " location="{X=914, Y=205.4495} " Growth="1 " GrowthB="1">
-                <Link pin="I_C51_A0_P1_in" dir="in" link="Link15" />
-                <Link pin="O_C51_A0_P2_out" dir="out" link="Link16" />
+            <Algorithm name="EQS300MultiDPHWSlewP1Alg14" friendlyname="Multi-Channel HW Slew - Double Precision " cell="Ch1_Filter8_ESPCoeffCalculation_with Slew " location="{X=655, Y=48.89394} " Growth="1 " GrowthB="1">
+                <Link pin="I_C51_A0_P1_in" dir="in" link="Link14" />
+                <Link pin="O_C51_A0_P2_out" dir="out" link="Link15" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg4" friendlyname="Gain (HW slew) " cell="Ch2_PostGain " location="{X=1051, Y=506.5606} " Growth="1 " GrowthB="0">
-                <Link pin="I_C462_A0_P1_in" dir="in" link="Link11" />
-                <Link pin="O_C462_A0_P2_out" dir="out" link="Link19" />
+            <Algorithm name="HWGainADAU145XAlg4" friendlyname="Gain (HW slew) " cell="Ch2_PostGain " location="{X=766, Y=545.0134} " Growth="1 " GrowthB="0">
+                <Link pin="I_C462_A0_P1_in" dir="in" link="Link10" />
+                <Link pin="O_C462_A0_P2_out" dir="out" link="Link34" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg1" friendlyname="Gain (HW slew) " cell="Ch1_PostGain " location="{X=1072, Y=324.8893} " Growth="1 " GrowthB="0">
-                <Link pin="I_C247_A0_P1_in" dir="in" link="Link16" />
-                <Link pin="O_C247_A0_P2_out" dir="out" link="Link17" />
+            <Algorithm name="HWGainADAU145XAlg1" friendlyname="Gain (HW slew) " cell="Ch1_PostGain " location="{X=767, Y=205.3422} " Growth="1 " GrowthB="0">
+                <Link pin="I_C247_A0_P1_in" dir="in" link="Link15" />
+                <Link pin="O_C247_A0_P2_out" dir="out" link="Link33" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg5" friendlyname="Gain (HW slew) " cell="ChX_Limiter_Pre " location="{X=1228, Y=604.9892} " Growth="2 " GrowthB="0">
-                <Link pin="I_C177_A0_P1_in" dir="in" link="Link17" />
-                <Link pin="I_C177_A0_P3_in" dir="in" link="Link19" />
-                <Link pin="O_C177_A0_P2_out" dir="out" link="Link18" />
-                <Link pin="O_C177_A0_P4_out" dir="out" link="Link20" />
+            <Algorithm name="HWGainADAU145XAlg5" friendlyname="Gain (HW slew) " cell="ChX_Limiter_Pre " location="{X=851, Y=376.2148} " Growth="2 " GrowthB="0">
+                <Link pin="I_C177_A0_P1_in" dir="in" link="Link33" />
+                <Link pin="I_C177_A0_P3_in" dir="in" link="Link34" />
+                <Link pin="O_C177_A0_P2_out" dir="out" link="Link24" />
+                <Link pin="O_C177_A0_P4_out" dir="out" link="Link25" />
             </Algorithm>
-            <Algorithm name="TwoChanPeakNoPostGainS300_FullRange1" friendlyname="2-Channel Peak Compressor " cell="ChX_Limiter_Main " location="{X=1360, Y=572.1975} " Growth="0 " GrowthB="0">
-                <Link pin="I_C46_A0_P1_in" dir="in" link="Link18" />
-                <Link pin="I_C46_A0_P2_in" dir="in" link="Link20" />
-                <Link pin="O_C46_A0_P3_out" dir="out" link="Link21" />
-                <Link pin="O_C46_A0_P4_out" dir="out" link="Link22" />
+            <Algorithm name="TwoChanPeakNoPostGainS300_FullRange1" friendlyname="2-Channel Peak Compressor " cell="ChX_Limiter_Main " location="{X=930, Y=335.9524} " Growth="0 " GrowthB="0">
+                <Link pin="I_C46_A0_P1_in" dir="in" link="Link24" />
+                <Link pin="I_C46_A0_P2_in" dir="in" link="Link25" />
+                <Link pin="O_C46_A0_P3_out" dir="out" link="Link16" />
+                <Link pin="O_C46_A0_P4_out" dir="out" link="Link17" />
             </Algorithm>
-            <Algorithm name="HWGainADAU145XAlg6" friendlyname="Gain (HW slew) " cell="ChX_Limiter_Post " location="{X=1507, Y=609.8002} " Growth="2 " GrowthB="0">
-                <Link pin="I_C180_A0_P1_in" dir="in" link="Link21" />
-                <Link pin="I_C180_A0_P3_in" dir="in" link="Link22" />
-                <Link pin="O_C180_A0_P2_out" dir="out" link="Link23" />
-                <Link pin="O_C180_A0_P4_out" dir="out" link="Link24" />
+            <Algorithm name="HWGainADAU145XAlg6" friendlyname="Gain (HW slew) " cell="ChX_Limiter_Post " location="{X=1039, Y=373.7604} " Growth="2 " GrowthB="0">
+                <Link pin="I_C180_A0_P1_in" dir="in" link="Link16" />
+                <Link pin="I_C180_A0_P3_in" dir="in" link="Link17" />
+                <Link pin="O_C180_A0_P2_out" dir="out" link="Link18" />
+                <Link pin="O_C180_A0_P4_out" dir="out" link="Link19" />
             </Algorithm>
-            <Algorithm name="MuteHWSlewAlgADAU145X1" friendlyname="Mute (HW slew) " cell="Ch1_Mute " location="{X=1521, Y=312.6501} " Growth="1 " GrowthB="0">
-                <Link pin="I_C416_A0_P1_in" dir="in" link="Link23" />
-                <Link pin="O_C416_A0_P2_out" dir="out" link="Link35" />
+            <Algorithm name="MuteHWSlewAlgADAU145X1" friendlyname="Mute (HW slew) " cell="Ch1_Mute " location="{X=1138, Y=355.3965} " Growth="1 " GrowthB="0">
+                <Link pin="I_C416_A0_P1_in" dir="in" link="Link18" />
+                <Link pin="O_C416_A0_P2_out" dir="out" link="Link40" />
             </Algorithm>
-            <Algorithm name="MuteHWSlewAlgADAU145X2" friendlyname="Mute (HW slew) " cell="Ch2_Mute1 " location="{X=1624, Y=628.5347} " Growth="1 " GrowthB="0">
-                <Link pin="I_C471_A0_P1_in" dir="in" link="Link24" />
-                <Link pin="O_C471_A0_P2_out" dir="out" link="Link36" />
+            <Algorithm name="MuteHWSlewAlgADAU145X2" friendlyname="Mute (HW slew) " cell="Ch2_Mute1 " location="{X=1137, Y=413.2454} " Growth="1 " GrowthB="0">
+                <Link pin="I_C471_A0_P1_in" dir="in" link="Link19" />
+                <Link pin="O_C471_A0_P2_out" dir="out" link="Link37" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3001" friendlyname="Pass thru S300 " cell="Left_After " location="{X=753, Y=1213.767} " Growth="8 " GrowthB="0">
-                <Link pin="I_C295_A0_P1_in" dir="in" link="Link35" />
-                <Link pin="O_C295_A0_P2_out" dir="out" link="Link34" />
+            <Algorithm name="AdderAlg145X3" friendlyname="Addition " cell="Sum_R " location="{X=899, Y=565.5616} " Growth="2 " GrowthB="0">
+                <Link pin="I_C174_A0_P2_in" dir="in" link="Link37" />
+                <Link pin="I_C174_A0_P3_in" dir="in" link="Link41" />
+                <Link pin="O_C174_A0_P1_out" dir="out" link="Link38" />
             </Algorithm>
-            <Algorithm name="LevelDetGrowS3006" friendlyname="Pass thru S300 " cell="Right_After " location="{X=747, Y=1424.118} " Growth="8 " GrowthB="0">
-                <Link pin="I_C298_A0_P1_in" dir="in" link="Link36" />
-                <Link pin="O_C298_A0_P2_out" dir="out" link="Link37" />
+            <Algorithm name="AdderAlg145X2" friendlyname="Addition " cell="Sum_L " location="{X=905, Y=208.2603} " Growth="2 " GrowthB="0">
+                <Link pin="I_C159_A0_P2_in" dir="in" link="Link42" />
+                <Link pin="I_C159_A0_P3_in" dir="in" link="Link40" />
+                <Link pin="O_C159_A0_P1_out" dir="out" link="Link43" />
             </Algorithm>
-            <Algorithm name="SingleBandLevelDetS3001" friendlyname="Single Band " cell="Ch1_Meter " location="{X=1463, Y=1208.661} " Growth="0 " GrowthB="0">
-                <Link pin="I_C307_A0_P1_in" dir="in" link="Link34" />
-                <Link pin="O_C307_A0_P2_out" dir="out" link="Link6" />
+            <Algorithm name="LevelDetGrowS3003" friendlyname="Pass thru S300 " cell="Ch2_After " location="{X=981, Y=508.1244} " Growth="7 " GrowthB="0">
+                <Link pin="I_C78_A0_P1_in" dir="in" link="Link38" />
+                <Link pin="O_C78_A0_P2_out" dir="out" link="Link31" />
             </Algorithm>
-            <Algorithm name="SingleBandLevelDetS3002" friendlyname="Single Band " cell=" Ch2_Meter " location="{X=1463, Y=1417.217} " Growth="0 " GrowthB="0">
-                <Link pin="I_C465_A0_P1_in" dir="in" link="Link37" />
-                <Link pin="O_C465_A0_P2_out" dir="out" link="Link29" />
+            <Algorithm name="LevelDetGrowS3005" friendlyname="Pass thru S300 " cell="Ch1_After " location="{X=979, Y=151.1244} " Growth="7 " GrowthB="0">
+                <Link pin="I_C86_A0_P1_in" dir="in" link="Link43" />
+                <Link pin="O_C86_A0_P2_out" dir="out" link="Link32" />
             </Algorithm>
-            <Algorithm name="ICOutADAU145X1" friendlyname="Output " cell="OUT_L " location="{X=1606, Y=1282.334} " Growth="1 " GrowthB="0">
-                <Link pin="I_C94_A0_P1_in" dir="in" link="Link6" />
+            <Algorithm name="SingleBandLevelDetS3002" friendlyname="Single Band " cell=" Ch2_Meter " location="{X=1343, Y=441.2167} " Growth="0 " GrowthB="0">
+                <Link pin="I_C465_A0_P1_in" dir="in" link="Link31" />
+                <Link pin="O_C465_A0_P2_out" dir="out" link="Link21" />
             </Algorithm>
-            <Algorithm name="ICOutADAU145X2" friendlyname="Output " cell="OUT_R " location="{X=1611, Y=1484.434} " Growth="1 " GrowthB="0">
-                <Link pin="I_C460_A0_P1_in" dir="in" link="Link29" />
+            <Algorithm name="SingleBandLevelDetS3001" friendlyname="Single Band " cell="Ch1_Meter " location="{X=1343, Y=212.2244} " Growth="0 " GrowthB="0">
+                <Link pin="I_C307_A0_P1_in" dir="in" link="Link32" />
+                <Link pin="O_C307_A0_P2_out" dir="out" link="Link44" />
+            </Algorithm>
+            <Algorithm name="ICOutADAU145X2" friendlyname="Output " cell="OUT_R " location="{X=1438, Y=548.4333} " Growth="1 " GrowthB="0">
+                <Link pin="I_C460_A0_P1_in" dir="in" link="Link21" />
+            </Algorithm>
+            <Algorithm name="ICOutADAU145X1" friendlyname="Output " cell="OUT_L " location="{X=1436, Y=279.2379} " Growth="1 " GrowthB="0">
+                <Link pin="I_C94_A0_P1_in" dir="in" link="Link44" />
             </Algorithm>
         </Schematic>
     </IC>

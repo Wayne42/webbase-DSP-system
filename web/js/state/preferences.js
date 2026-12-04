@@ -9,9 +9,10 @@ export const PREF_KEYS = {
     rtaChannel: 'dsp.rtaChannel',                  // Diagnose: Kanal 'L' / 'R'
     rtaRemoveGains: 'dsp.rtaRemoveGains',          // Diagnose: Pre/PostGain herausrechnen
     micOffset: 'dsp.calMicOffset',                 // Mikrofon-Korrektur dieses Geräts (dB)
-    hearingThresholds: 'hearingTestThresholds',    // Hörschwelle pro Frequenz (dBFS oder null)
-    hearingMaxBoost: 'dsp.hearingMaxBoost',        // maximaler Boost (dB)
-    hearingNoiseThreshold: 'dsp.hearingNoiseThreshold' // Hörschwelle Rauschen (dBFS)
+    fittingRoom: 'dsp.fittingRoom',                // Einmessen: { offset, bandOffsets, ambientSpl }
+    fittingHearing: 'dsp.fittingHearing',          // Hörtest: { room, noise, thresholds, repeatDiff, falseClicks }
+    fittingStrength: 'dsp.fittingStrength',        // Anpassung 'weak' / 'medium' / 'strong'
+    fittingBackup: 'dsp.fittingBackup'             // Einstellungen von vor dem Hörtest, zum Zurückholen
 };
 
 export const preferences = {

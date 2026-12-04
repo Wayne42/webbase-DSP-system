@@ -1,7 +1,7 @@
 /*
  * File:           C:\Users\ferha\Desktop\webbasedsp\unsere_version\webbase-DSP-system\dsp\96kHz_adau1452_cs42448_Filter_Audio_IC_1_REG.h
  *
- * Created:        Sunday, November 29, 2026 12:25:37 AM
+ * Created:        Friday, December 4, 2026 12:50:05 AM
  * Description:    96kHz_adau1452_cs42448_Filter_Audio:IC 1 control register definitions.
  *
  * This software is distributed in the hope that it will be useful,
@@ -318,7 +318,7 @@
 /* SERIAL_BYTE_0_1  - Registers (IC 1) */
 #define REG_SERIAL_BYTE_0_1_IC_1_ADDR             0xF201
 #define REG_SERIAL_BYTE_0_1_IC_1_BYTE             2
-#define REG_SERIAL_BYTE_0_1_IC_1_VALUE            0x3
+#define REG_SERIAL_BYTE_0_1_IC_1_VALUE            0x2
 
 /* SERIAL_BYTE_1_0  - Registers (IC 1) */
 #define REG_SERIAL_BYTE_1_0_IC_1_ADDR             0xF204
@@ -358,7 +358,7 @@
 /* SERIAL_BYTE_4_1  - Registers (IC 1) */
 #define REG_SERIAL_BYTE_4_1_IC_1_ADDR             0xF211
 #define REG_SERIAL_BYTE_4_1_IC_1_BYTE             2
-#define REG_SERIAL_BYTE_4_1_IC_1_VALUE            0x3
+#define REG_SERIAL_BYTE_4_1_IC_1_VALUE            0x2
 
 /* SERIAL_BYTE_5_0  - Registers (IC 1) */
 #define REG_SERIAL_BYTE_5_0_IC_1_ADDR             0xF214
@@ -1038,7 +1038,7 @@
 /* START_PULSE  - Registers (IC 1) */
 #define REG_START_PULSE_IC_1_ADDR                 0xF401
 #define REG_START_PULSE_IC_1_BYTE                 2
-#define REG_START_PULSE_IC_1_VALUE                0x3
+#define REG_START_PULSE_IC_1_VALUE                0x2
 
 /* START_CORE  - Registers (IC 1) */
 #define REG_START_CORE_IC_1_ADDR                  0xF402
@@ -3194,7 +3194,7 @@
 #define R58_SERIAL_BYTE_0_0_LRCLK_SRC_IC_1_SHIFT  13
 
 /* SERIAL_BYTE_0_1 (IC 1) */
-#define R59_SERIAL_BYTE_0_1_FS_IC_1               0x3    /* 011b	[2:0] */
+#define R59_SERIAL_BYTE_0_1_FS_IC_1               0x2    /* 010b	[2:0] */
 #define R59_SERIAL_BYTE_0_1_CLK_DOMAIN_IC_1       0x0    /* 00b	[4:3] */
 #define R59_SERIAL_BYTE_0_1_TRISTATE_IC_1         0x0    /* 0b	[5] */
 #define R59_SERIAL_BYTE_0_1_FS_IC_1_MASK          0x7
@@ -3342,7 +3342,7 @@
 #define R66_SERIAL_BYTE_4_0_LRCLK_SRC_IC_1_SHIFT  13
 
 /* SERIAL_BYTE_4_1 (IC 1) */
-#define R67_SERIAL_BYTE_4_1_FS_IC_1               0x3    /* 011b	[2:0] */
+#define R67_SERIAL_BYTE_4_1_FS_IC_1               0x2    /* 010b	[2:0] */
 #define R67_SERIAL_BYTE_4_1_CLK_DOMAIN_IC_1       0x0    /* 00b	[4:3] */
 #define R67_SERIAL_BYTE_4_1_TRISTATE_IC_1         0x0    /* 0b	[5] */
 #define R67_SERIAL_BYTE_4_1_FS_IC_1_MASK          0x7
@@ -5645,7 +5645,7 @@
 #define R202_HIBERNATE_HIBERNATE_IC_1_SHIFT       0
 
 /* START_PULSE (IC 1) */
-#define R203_START_PULSE_START_PULSE_IC_1         0x3    /* 00011b	[4:0] */
+#define R203_START_PULSE_START_PULSE_IC_1         0x2    /* 00010b	[4:0] */
 #define R203_START_PULSE_START_PULSE_IC_1_MASK    0x1F
 #define R203_START_PULSE_START_PULSE_IC_1_SHIFT   0
 

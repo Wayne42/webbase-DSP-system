@@ -21,8 +21,7 @@
             <span class="brand">ESP32 DSP</span>
             <nav class="tabs">
                 <a href="./" class="tab active" data-view="viewEq" aria-current="page">Equalizer</a>
-                <a href="#hoertest" class="tab" data-view="viewHoertest">Hörtest</a>
-                <a href="#kalibrierung" class="tab" data-view="viewCalibration">Kalibrierung</a>
+                <a href="#hoertest" class="tab" data-view="viewFitting">Kalibrierung &amp; Hörtest</a>
             </nav>
             <button type="button" id="connectionStatus" class="conn" title="Verbindung zum ESP32">
                 <span class="conn-dot"></span><span id="outputSignalLeds">Verbinde …</span>
@@ -59,7 +58,10 @@
             <div class="system-bar">
                 <p class="system-text"><strong>Einstellungen</strong> werden auf dem ESP32 gespeichert
                     und beim Einschalten automatisch an den DSP übertragen.</p>
-                <button id="applyAll" class="btn system-btn">Alle an DSP senden</button>
+                <div class="system-buttons">
+                    <button id="applyAll" class="btn system-btn">Alle an DSP senden</button>
+                    <button id="resetAll" class="btn btn-secondary system-btn">Alles zurücksetzen</button>
+                </div>
             </div>
             <p id="outputSystem" class="status"></p>
         </div>
@@ -360,207 +362,132 @@
     </main>
 
     <!-- =======================
-         Hörtest (in derselben Seite wie der Equalizer, damit die Bluetooth-
-         Verbindung beim Wechsel bestehen bleibt). Logik: js/ui/hearing-test.js
+         Kalibrierung & Hörtest: ein Schritt nach dem anderen. Logik: js/ui/fitting.js
+         (in derselben Seite wie der Equalizer, damit die Bluetooth-Verbindung beim Wechsel bleibt)
          ======================= -->
-    <main class="page" id="viewHoertest" hidden>
-        <section class="row row-3">
+    <main class="page" id="viewFitting" hidden>
+        <div class="card fit-card" id="fitCard">
+            <ol class="fit-progress" id="fitProgress">
+                <li>Start</li>
+                <li>Rauschen</li>
+                <li>Einmessen</li>
+                <li>Hörtest</li>
+                <li>Ergebnis</li>
+            </ol>
 
-            <!-- =======================
-                 1. Pre Gain bestimmen (weißes Rauschen)
-                 ======================= -->
-            <div class="card">
-                <h2><span class="step">1</span>Pre Gain</h2>
+            <!-- 1 Vorbereiten -->
+            <section id="fitPrepare" class="fit-step">
+                <h2>Den Klang an dein Gehör anpassen</h2>
+                <p>Die App findet heraus, wie laut etwas sein muss, damit du es hörst, und macht einen kurzen Hörtest.
+                    Daraus stellt sie alles ein und erklärt dir, warum.</p>
+                <p>Setz dich an deinen Hörplatz und sorge für Ruhe. Alles zusammen dauert etwa 7 Minuten.</p>
+                <p class="fit-note"><strong>Stell den Verstärker jetzt leise.</strong> Beim Start werden alle Einstellungen
+                    zurückgesetzt, dadurch kann es lauter werden. Du kannst sie später zurückholen.</p>
+                <button id="fitConnect" class="btn fit-main-btn">Mit dem DSP verbinden</button>
+                <button id="fitStart" class="btn fit-main-btn" hidden>Los geht’s</button>
+                <button id="fitReuseRoom" class="btn btn-secondary" hidden>Nur den Hörtest wiederholen</button>
+                <button id="fitShowResult" class="btn btn-secondary" hidden>Letztes Ergebnis ansehen</button>
+                <p class="hint">Das ist kein medizinischer Hörtest und ersetzt keinen Besuch beim HNO-Arzt.</p>
+            </section>
 
-                <p class="hint">
-                    Lautstärke am Gerät auf ein angenehmes Maß stellen. Weißes Rauschen wird langsam
-                    lauter – klicke auf „Ich höre das Rauschen“ oder drücke die <kbd>Leertaste</kbd>,
-                    sobald du es hörst. Daraus wird der Pre Gain berechnet und gesendet.
-                    Für die Messung wird der Pre Gain auf 0 dB gesetzt und alle Filter auf Bypass.
-                </p>
+            <!-- Lautstärke einstellen -->
+            <section id="fitVolume" class="fit-step" hidden>
+                <h2>Lautstärke einstellen</h2>
+                <p>Alles ist zurückgesetzt. Spiel jetzt Musik oder eine Sendung ab und dreh den <strong>Verstärker</strong> langsam
+                    auf, bis es normal laut klingt, aber nicht extra laut. Das Lautermachen übernimmt gleich die App.</p>
+                <p>Danach den Verstärker <strong>nicht mehr verstellen</strong>, sonst stimmt die Messung nicht mehr.</p>
+                <button id="fitVolumeOk" class="btn fit-main-btn">Lautstärke passt</button>
+            </section>
 
-                <div class="test-display">
-                    <p id="noiseThreshold" class="big-value">–</p>
-                    <p class="muted">Hörschwelle Rauschen</p>
+            <!-- 2 Leiseste Lautstärke: Rauschen wird lauter, daraus ergibt sich der PreGain -->
+            <section id="fitNoise" class="fit-step" hidden>
+                <h2>Ab wann hörst du etwas?</h2>
+                <div id="fitNoiseIntro">
+                    <p>Gleich beginnt ein Rauschen, erst unhörbar, dann langsam lauter. Tippe auf den großen Knopf,
+                        <strong>sobald du es ganz leise hörst</strong>. Das machen wir zweimal.</p>
+                </div>
+                <p id="fitNoiseRun" class="fit-bar-text" hidden></p>
+                <button id="fitNoiseHeard" class="btn fit-heard-btn" hidden>Ich höre es</button>
+                <button id="fitNoiseCancel" class="link-btn fit-link" hidden>Abbrechen</button>
+                <p id="fitNoiseDone" class="fit-done" hidden></p>
+                <button id="fitNoiseNext" class="btn fit-main-btn" hidden>Weiter</button>
+                <button id="fitNoiseStart" class="btn fit-main-btn">Rauschen starten</button>
+            </section>
+
+            <!-- 3 Einmessen -->
+            <section id="fitMeasure" class="fit-step" hidden>
+                <h2>Einmessen</h2>
+                <p>Halte dieses Gerät dort, wo sonst dein Kopf ist, und beweg es langsam ein wenig hin und her.
+                    Bitte nicht sprechen. Die Musik ist solange stumm.</p>
+                <div class="fit-bar"><div id="fitMeasureBar"></div></div>
+                <p id="fitMeasureText" class="fit-bar-text" aria-live="polite"></p>
+                <button id="fitMeasureStart" class="btn fit-main-btn">Einmessen</button>
+                <button id="fitMeasureNext" class="btn btn-secondary" hidden>Trotzdem weiter</button>
+            </section>
+
+            <!-- 4 Hörtest -->
+            <section id="fitTest" class="fit-step" hidden>
+                <h2>Hörtest</h2>
+                <div id="fitTestIntro">
+                    <p>Du hörst gleich kurze, sehr leise Rauschtöne mit Pausen dazwischen.
+                        Tippe jedes Mal auf den großen Knopf, wenn du etwas hörst, auch wenn es nur ganz leise ist.</p>
+                    <p>Bleib dabei ruhig sitzen. Der Test dauert etwa 4 Minuten.</p>
+                </div>
+                <div class="fit-bar"><div id="fitTestBar"></div></div>
+                <button id="fitTestStart" class="btn fit-main-btn">Hörtest starten</button>
+                <button id="fitHeard" class="btn fit-heard-btn" hidden>Ich höre etwas</button>
+                <button id="fitTestCancel" class="link-btn fit-link" hidden>Abbrechen</button>
+            </section>
+
+            <!-- 5 Ergebnis -->
+            <section id="fitResult" class="fit-step" hidden>
+                <h2>Ergebnis</h2>
+                <p id="fitUnsure" class="fit-note" hidden>Deine Antworten waren nicht ganz eindeutig. Am besten den Hörtest
+                    in Ruhe noch einmal machen.</p>
+
+                <div class="fit-choice">
+                    <span class="fit-choice-label">Musik abspielen und vergleichen</span>
+                    <div class="segmented" role="group" aria-label="Vergleichen">
+                        <button type="button" data-compare="without">Ohne Anpassung</button>
+                        <button type="button" data-compare="with">Mit Anpassung</button>
+                    </div>
+                </div>
+                <div class="fit-choice">
+                    <span class="fit-choice-label">Wie deutlich?</span>
+                    <div class="segmented" role="group" aria-label="Stärke der Anpassung">
+                        <button type="button" data-strength="weak">Schwach</button>
+                        <button type="button" data-strength="medium">Mittel</button>
+                        <button type="button" data-strength="strong">Stark</button>
+                    </div>
                 </div>
 
-                <button id="noiseHeard" class="btn heard-btn" disabled>Ich höre das Rauschen</button>
-                <div class="btn-row">
-                    <button id="noiseStart" class="btn">Messung starten</button>
-                    <button id="noiseCancel" class="btn btn-secondary" disabled>Abbrechen</button>
-                </div>
+                <h3>So viel hebt der Equalizer an (dB je Frequenz in Hz)</h3>
+                <div id="fitChart" class="boost-chart"></div>
+                <div id="fitTooltip" class="rta-tooltip" hidden></div>
 
-                <div class="label-row">
-                    <label for="preGainSlider">Pre Gain</label>
-                    <span id="preGainValue" class="value-badge"></span>
-                </div>
-                <input type="range" id="preGainSlider" min="-30" max="30" step="0.5" value="0">
-                <button id="preGainSend" class="btn btn-secondary">Pre Gain senden</button>
-
-                <p id="outputNoise" class="status"></p>
-            </div>
-
-            <!-- =======================
-                 2. Test
-                 ======================= -->
-            <div class="card">
-                <h2><span class="step">2</span>Test</h2>
-
-                <p class="hint">
-                    Lautstärke am Gerät nicht mehr verändern. Auf jeder Frequenz wird ein Ton
-                    von leise bis laut lauter. Sobald du ihn hörst, klicke auf „Ich höre den Ton“
-                    oder drücke die <kbd>Leertaste</kbd>.
-                </p>
-
-                <div class="test-display">
-                    <p id="testFreq" class="big-value">–</p>
-                    <p id="testProgress" class="muted">0 / 8</p>
-                </div>
-
-                <!-- Lautstärkeanzeige: ausgeblendet, damit der Tonstart nicht sichtbar ist -->
-                <div hidden>
-                    <p id="testLevel" class="big-value">– dBFS</p>
-                    <div class="level-bar"><div id="testLevelFill" class="level-bar-fill"></div></div>
-                </div>
-
-                <button id="testHeard" class="btn heard-btn" disabled>Ich höre den Ton</button>
-                <div class="btn-row">
-                    <button id="testStart" class="btn">Test starten</button>
-                    <button id="testCancel" class="btn btn-secondary" disabled>Abbrechen</button>
-                </div>
-
-                <p id="outputTest" class="status"></p>
-            </div>
-
-            <!-- =======================
-                 3. Ergebnisse / manuelles Patchen
-                 Zeilen erzeugt js/ui/hearing-test.js aus #bandTemplate
-                 ======================= -->
-            <div class="card">
-                <h2><span class="step">3</span>Ergebnisse</h2>
-                <p class="hint">
-                    Hörschwelle pro Frequenz. Mit dem Slider anpassen und mit ▶ bei dieser Lautstärke
-                    probehören. Daraus ergibt sich der Gain des jeweiligen Filters.
-                </p>
-
-                <div id="bandList"></div>
-
-                <template id="bandTemplate">
-                    <div class="band-row">
-                        <div class="band-head">
-                            <span data-role="freq" class="band-freq"></span>
-                            <span data-role="threshold" class="band-value"></span>
-                            <span data-role="gain" class="band-gain"></span>
-                            <button data-role="play" class="play-btn" title="Ton probehören">▶</button>
-                        </div>
-                        <input type="range" data-role="slider" min="-80" max="0" step="1">
+                <h3>Was eingestellt wurde und warum</h3>
+                <div id="fitExplanation"></div>
+                <template id="fitExplanationTemplate">
+                    <details class="fit-explain">
+                        <summary><strong data-role="title"></strong><span data-role="purpose"></span></summary>
+                        <dl data-role="rows"></dl>
+                    </details>
+                </template>
+                <template id="fitRowTemplate">
+                    <div class="fit-row">
+                        <dt><span data-role="name"></span><strong data-role="value"></strong></dt>
+                        <dd data-role="why"></dd>
                     </div>
                 </template>
-            </div>
 
-            <!-- =======================
-                 4. Übertragung an den ADAU
-                 ======================= -->
-            <div class="card">
-                <h2><span class="step">4</span>An DSP senden</h2>
+                <button id="fitKeep" class="btn fit-main-btn">So lassen</button>
+                <button id="fitApply" class="btn btn-secondary">Noch einmal an den DSP senden</button>
+                <button id="fitRestart" class="link-btn fit-link">Neu beginnen</button>
+            </section>
 
-                <div class="label-row">
-                    <label for="maxBoost">Maximaler Boost</label>
-                    <span id="maxBoostValue" class="value-badge"></span>
-                </div>
-                <input type="range" id="maxBoost" min="0" max="20" step="1" value="12">
-
-                <p class="hint">
-                    Die leiseste gehörte Frequenz ist die Referenz (0 dB). Alle anderen Frequenzen
-                    werden um die Differenz angehoben (Bell-Filter 1–8, Q = <span id="qValue"></span>).
-                    Die gesendeten Werte erscheinen danach auch im Equalizer.
-                </p>
-
-                <!-- An/Aus: aktiv = Filter senden, inaktiv = alle 8 Filter auf Bypass -->
-                <button id="dspToggle" class="btn dsp-toggle">An DSP senden: Aus</button>
-                <p id="outputDsp" class="status"></p>
-            </div>
-
-        </section>
-    </main>
-
-    <!-- =======================
-         Kalibrierung: Programm-Pegel (dBFS) <-> reale Lautstärke (dB SPL) per Mikrofon. Logik: js/ui/calibration.js
-         ======================= -->
-    <main class="page" id="viewCalibration" hidden>
-        <section class="row">
-            <div class="card" id="calCard">
-                <h2>Kalibrierung: Pegel ↔ reale Lautstärke</h2>
-                <p class="hint">Misst mit dem Mikrofon dieses Geräts, wie laut der Ausgang am Hörplatz ist.
-                    Danach zeigen Ausgangspegel und Limiter zusätzlich dB SPL an. Gilt nur, solange die
-                    Lautstärke am Verstärker und der Hörplatz gleich bleiben.</p>
-
-                <p class="cal-current" id="calCurrent">Noch nicht kalibriert.</p>
-
-                <ol class="cal-steps">
-                    <li>
-                        <strong>Vorbereiten:</strong> Lautstärke am Verstärker fest einstellen (am besten markieren).
-                        Gerät am Hörplatz in Kopfhöhe halten, Mikrofon Richtung Lautsprecher. Raum möglichst ruhig.
-                    </li>
-                    <li>
-                        <strong>Mikrofon starten</strong> (Browser fragt nach der Erlaubnis).
-                        <div class="cal-row">
-                            <button id="calMicStart" class="btn btn-secondary">Mikrofon starten</button>
-                            <span class="cal-live">Mikrofon: <strong id="calMicLevel">–</strong></span>
-                        </div>
-                    </li>
-                    <li>
-                        <strong>Ruhe messen:</strong> ohne Signal, für den Vergleich mit dem Umgebungsgeräusch.
-                        <div class="cal-row">
-                            <button id="calNoise" class="btn btn-secondary">Ruhe messen (3 s)</button>
-                            <span class="cal-live" id="calNoiseResult"></span>
-                        </div>
-                    </li>
-                    <li>
-                        <strong>Rauschen abspielen:</strong> etwa so laut wie normale Musik. Ist dieses Gerät die
-                        Audioquelle am DSP, hier starten – sonst ein Rauschen über die eigentliche Quelle abspielen.
-                        <div class="cal-row">
-                            <button id="calPlay" class="btn btn-secondary">Rauschen abspielen</button>
-                        </div>
-                    </li>
-                    <li>
-                        <strong>Messen:</strong> Mikrofon und Ausgangspegel des DSP werden 5 s lang gleichzeitig gemessen.
-                        <div class="cal-row">
-                            <button id="calMeasure" class="btn">Messen (5 s)</button>
-                        </div>
-                    </li>
-                </ol>
-
-                <div class="cal-result" id="calResult" hidden>
-                    <p id="calResultText"></p>
-                    <label for="calReference">Optional: Wert eines Schallpegelmessers am selben Ort (dB SPL)</label>
-                    <div class="field field-unit cal-reference">
-                        <input type="text" id="calReference" inputmode="decimal" placeholder="z. B. 78">
-                        <span class="unit">dB</span>
-                    </div>
-                    <p class="hint">Mit Referenzwert wird die Kalibrierung genau und das Handy-Mikrofon gleich mit
-                        korrigiert. Ohne Referenz: Genauigkeit ca. ±5 dB.</p>
-                    <button id="calSave" class="btn">Kalibrierung speichern</button>
-                </div>
-                <p id="outputCal" class="status"></p>
-
-                <details class="cal-details">
-                    <summary>Mikrofon-Korrektur dieses Geräts</summary>
-                    <p class="hint">dB SPL = Mikrofonpegel (dBFS) + Korrektur. Startwert 112,4 dB nach der
-                        Android-Richtlinie (90 dB SPL bei 1 kHz ≈ −22,4 dBFS). Wird mit einem Referenzwert
-                        automatisch angepasst und nur in diesem Browser gespeichert.</p>
-                    <div class="cal-row">
-                        <div class="field field-unit cal-reference">
-                            <input type="text" id="calMicOffset" inputmode="decimal">
-                            <span class="unit">dB</span>
-                        </div>
-                        <button id="calMicOffsetReset" class="link-btn">Startwert</button>
-                    </div>
-                </details>
-
-                <button id="calDelete" class="link-btn cal-delete">Kalibrierung löschen</button>
-            </div>
-        </section>
+            <p id="fitStatus" class="status fit-status" aria-live="polite"></p>
+            <button id="fitDiscard" class="link-btn fit-link" hidden>Einstellungen von vorher zurückholen</button>
+        </div>
     </main>
 
     <script type="module" src="js/main.js"></script>

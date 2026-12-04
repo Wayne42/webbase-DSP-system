@@ -42,7 +42,7 @@ export function createAssembler(onMessage) {
 
 // Messwerte, Binärformat aus Meter::getBinary() in der Firmware:
 // [0] Version = 1, danach int16 little-endian in 0,1 dB: Left, Right, GainPre, GainPost,
-// preL[8], preR[8], postL[8], postR[8]; -32768 = kein Wert.
+// danach je Band preL, preR, postL, postR (Anzahl ergibt sich aus der Länge); -32768 = kein Wert.
 // Liefert { Left, Right, Gains: { pre, post }, Rta: { preL, preR, postL, postR } } oder null.
 export function decodeMeter(bytes) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

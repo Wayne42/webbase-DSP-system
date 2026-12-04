@@ -1,7 +1,7 @@
 /*
  * File:           C:\Users\ferha\Desktop\webbasedsp\unsere_version\webbase-DSP-system\dsp\96kHz_adau1452_cs42448_Filter_Audio_IC_2_PARAM.h
  *
- * Created:        Sunday, November 29, 2026 12:25:37 AM
+ * Created:        Friday, December 4, 2026 12:50:05 AM
  * Description:    96kHz_adau1452_cs42448_Filter_Audio:IC 2 parameter RAM definitions.
  *
  * This software is distributed in the hope that it will be useful,

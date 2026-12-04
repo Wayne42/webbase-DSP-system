@@ -169,7 +169,8 @@ void calculateFilterCoefficients(GlobalData::Filter &filter) // Calculate filter
     // unsigned long starttime = micros(); // Start time for performance measurement
 
     // get the filter parameters from the filter class
-    float freq = filter.getFreq();                 // Frequency of the filter
+    // Frequenz unter der halben Abtastrate halten, sonst wird der Filter instabil (laute Störgeräusche)
+    float freq = min(filter.getFreq(), 0.45f * filter.getSamplingFreq());
     float gain = filter.getGain();                 // Gain of the filter
     float q = filter.getQ();                       // Q factor of the filter
     float samplingFreq = filter.getSamplingFreq(); // Sampling frequency of the filter

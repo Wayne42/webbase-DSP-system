@@ -13,13 +13,13 @@
 #include <ArduinoJson.h>
 #include <stdint.h>
 
-#define DSP_SAMPLINGFREQ 96000
-#define DSP_SAMPLING_T 11 // 10,4 µs ist die Periodendauer von der Samplingfrequnez
+#define DSP_SAMPLINGFREQ 48000 // muss zur Abtastrate im SigmaStudio-Projekt passen
+#define DSP_SAMPLING_T 21      // µs, aufgerundete Dauer eines Samples (20,8 µs bei 48 kHz)
 
 #define NUM_FILTERS 8           // Anzahl der Filter (muss zu FILTER_COUNT in web/js/config.js passen)
 #define DSP_ADDR_UNASSIGNED 0   // Platzhalter für noch nicht vergebene DSP-Adressen (0 = Stack, wird nie beschrieben)
 #define FILTER_PARAMETER_COUNT 5 // B2, B1, B0, A2, A1 liegen hintereinander im DSP-Speicher
-#define NUM_RTA_BANDS 8          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/js/config.js passen
+#define NUM_RTA_BANDS 7          // Bänder der Diagnose-Pegel (Level Detector Designer), muss zu RTA_BAND_COUNT in web/js/config.js passen
 #define RTA_DB_MIN -120.0f       // Untergrenze der Diagnose-Pegel (Stille / -inf wird hierauf begrenzt)
 #define RTA_DB_MAX 24.0f         // Obergrenze der Diagnose-Pegel
 
@@ -168,8 +168,8 @@ public:
 
         // Messwerte einmal aus dem DSP lesen (danach getBinary() für Bluetooth)
         void refresh();
-        // Kompaktes Binärformat für Bluetooth (BLE), 73 Bytes, int16 little-endian in 0,1 dB:
-        // [0] Version = 1, Left, Right, GainPre, GainPost, preL[8], preR[8], postL[8], postR[8]
+        // Kompaktes Binärformat für Bluetooth (BLE), 65 Bytes, int16 little-endian in 0,1 dB:
+        // [0] Version = 1, Left, Right, GainPre, GainPost, dann je NUM_RTA_BANDS Werte preL, preR, postL, postR
         // -32768 = kein Wert (Stille / ungültig). Gibt die Länge zurück (0 = Puffer zu klein).
         static constexpr size_t BINARY_SIZE = 1 + 4 * 2 + 4 * NUM_RTA_BANDS * 2;
         size_t getBinary(uint8_t *buffer, size_t capacity);
@@ -181,6 +181,7 @@ public:
     private:
         bool hasChanged = false;
         uint8_t mute = 1; // 1 = Ton an, 0 = stumm (Startwert wie im DSP)
+        bool testSignalActive = false; // Musik während eines Testsignals stumm (wird nicht gespeichert)
         uint16_t slewMode = 8330;
         uint8_t parameterCount = 2;
         // Adresses
@@ -205,6 +206,9 @@ public:
 
         uint8_t getMute() const;
         void setMute(uint8_t value);
+
+        // Testsignal: schaltet die Musik stumm, ohne die Einstellung "mute" zu ändern
+        void setTestSignalActive(bool value);
 
         uint16_t getSlewMode() const;
         void setSlewMode(uint16_t value);
@@ -277,6 +281,7 @@ public:
         bool hasChanged;
         float gainLinear;
         float gaindB;
+        bool diagBypass = false;
         uint16_t slewMode = 8330;
         uint8_t parameterCount = 1;
         // Adresses
@@ -306,6 +311,10 @@ public:
 
         float getGaindB() const;
         void setGaindB(float value);
+
+        // Vorübergehend 0 dB schreiben, ohne die Einstellung zu ändern (Vergleich ohne/mit Anpassung)
+        bool getDiagBypass() const { return diagBypass; }
+        void setDiagBypass(bool value) { diagBypass = value; }
 
         uint16_t getSlewMode() const;
         void setSlewMode(uint16_t value);
@@ -480,6 +489,7 @@ void settingsLoad();                       // beim Start: gespeicherte Werte in 
 void settingsMarkChanged();                // nach jeder Änderung aufrufen (speichert verzögert)
 void settingsLoop();                       // in loop(): verzögertes Speichern + Übertragung nach dem Start
 void settingsApplyAllToDsp();              // alle Werte (erneut) an den DSP senden
+void settingsReset();                      // Klang auf neutral: alles 0 dB bzw. aus, nur der Limiter bleibt an
 void settingsToJson(JsonDocument &doc);    // aktueller Stand für den Befehl /settings
 
 extern GlobalData *globalData; // Declare a pointer to the GlobalData class to access global data

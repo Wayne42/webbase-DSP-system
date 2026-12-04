@@ -13,6 +13,7 @@
 #include <ArduinoJson.h>
 #include "Api.h"
 #include "IO.h"
+#include "TestSignal.h"
 
 static const size_t MAX_COMMAND_LENGTH = 512;
 static const uint8_t COMMAND_QUEUE_LENGTH = 4;
@@ -28,6 +29,7 @@ static NimBLECharacteristic *cmdCharacteristic = nullptr;
 static NimBLECharacteristic *respCharacteristic = nullptr;
 static NimBLECharacteristic *meterCharacteristic = nullptr;
 static QueueHandle_t commandQueue = nullptr;
+static volatile bool deviceDisconnected = false; // in bleLoop() auswerten (hier kein SPI!)
 static volatile uint16_t currentMtu = 23; // Standard-MTU, wird beim Verbinden meist erhöht
 
 // -------------------------------------
@@ -47,6 +49,7 @@ class ServerCallbacks : public NimBLEServerCallbacks
     void onDisconnect(NimBLEServer *server) override
     {
         currentMtu = 23;
+        deviceDisconnected = true;
         Serial.println("[BLE] Gerät getrennt, wieder sichtbar");
         NimBLEDevice::startAdvertising();
     }
@@ -204,6 +207,12 @@ void setupBle()
 
 void bleLoop()
 {
+    if (deviceDisconnected)
+    {
+        deviceDisconnected = false;
+        testSignalStop(); // niemand kann den Ton mehr abschalten
+    }
+
     static BleCommand command;
     while (commandQueue != nullptr && xQueueReceive(commandQueue, &command, 0) == pdTRUE)
     {

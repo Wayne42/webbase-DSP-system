@@ -10,6 +10,7 @@
 #include "Api.h"
 #include "IO.h"
 #include "DSPSignals.h"
+#include "TestSignal.h"
 
 // -------------------------------------
 // Argumente (JSON-Objekt aus dem Bluetooth-Befehl)
@@ -63,6 +64,8 @@ static ApiResult apiMute(const ApiArgs &args)
     auto *mute = globalData->getMute1Ptr();
     mute->setMute(args.get("mute").toInt() == 0 ? 0 : 1); // 0 = stumm, 1 = Ton an
     mute->setHasChanged(true);
+    if (mute->getMute() == 0)
+        testSignalStop(); // stumm heißt auch: kein Testton
     settingsMarkChanged();
     return ok(mute->getMute() == 0 ? "Mute On" : "Mute Off");
 }
@@ -161,6 +164,7 @@ static ApiResult apiGetSettings()
 
     // Diagnose-Bypass mitschicken (gehört nicht zu den gespeicherten Einstellungen)
     JsonObject diag = doc["diagBypass"].to<JsonObject>();
+    diag["pre"] = globalData->getGainPrePtr()->getDiagBypass();
     diag["eq"] = globalData->getEqDiagBypass();
     diag["comp"] = globalData->getCompressorPtr()->getDiagBypassComp();
     diag["exp"] = globalData->getCompressorPtr()->getDiagBypassExp();
@@ -209,7 +213,7 @@ static ApiResult apiCalibration(const ApiArgs &args)
     return ok("Kalibrierung gespeichert: 0 dBFS = " + String(offset, 1) + " dB SPL");
 }
 
-// eq, comp, exp, limiter (0/1): Komponenten vorübergehend umgehen. Wird NICHT gespeichert.
+// eq, comp, exp, limiter und optional pre (0/1): Komponenten vorübergehend umgehen. Wird NICHT gespeichert.
 static ApiResult apiDiagBypass(const ApiArgs &args)
 {
     if (!(args.has("eq") && args.has("comp") && args.has("exp") && args.has("limiter")))
@@ -219,6 +223,14 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
     const bool comp = args.get("comp").toInt() == 1;
     const bool exp = args.get("exp").toInt() == 1;
     const bool lim = args.get("limiter").toInt() == 1;
+    const bool pre = args.get("pre").toInt() == 1;
+
+    auto *preGain = globalData->getGainPrePtr();
+    if (pre != preGain->getDiagBypass())
+    {
+        preGain->setDiagBypass(pre);
+        preGain->setHasChanged(true);
+    }
 
     if (eq != globalData->getEqDiagBypass())
     {
@@ -245,6 +257,7 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
     }
 
     String bypassed;
+    if (pre) bypassed += "PreGain, ";
     if (eq) bypassed += "EQ, ";
     if (comp) bypassed += "Kompressor, ";
     if (exp) bypassed += "Expander, ";
@@ -253,6 +266,69 @@ static ApiResult apiDiagBypass(const ApiArgs &args)
         return ok("Alles aktiv");
     bypassed.remove(bypassed.length() - 2);
     return ok("Umgangen: " + bypassed);
+}
+
+// Testton aus dem DSP. Wird NICHT gespeichert und endet spätestens nach duration.
+//   type = "off"
+//   type = "silence": Musik stumm, kein Ton; duration (ms)
+//   type = "sine" | "noise" | "band": level (dBFS), channel = "L" | "R" | "LR", duration (ms),
+//          freq (Hz, nicht bei noise), hold = 1: Musik danach stumm lassen (nächster Ton folgt)
+static ApiResult apiTestSignal(const ApiArgs &args)
+{
+    const String type = args.get("type");
+    if (type == "off")
+    {
+        testSignalStop();
+        return ok("Testton aus");
+    }
+
+    TestSignal signal;
+    const long duration = args.get("duration").toInt();
+    if (duration < TEST_DURATION_MIN_MS || duration > TEST_DURATION_MAX_MS)
+        return badRequest("duration muss zwischen " + String(TEST_DURATION_MIN_MS) + " und " + String(TEST_DURATION_MAX_MS) + " ms liegen");
+    signal.durationMs = duration;
+
+    if (type == "silence")
+    {
+        testSignalSilence(signal.durationMs);
+        return ok("Stille");
+    }
+
+    if (type == "sine")
+        signal.type = TestSignalType::Sine;
+    else if (type == "noise")
+        signal.type = TestSignalType::Noise;
+    else if (type == "band")
+        signal.type = TestSignalType::Band;
+    else
+        return badRequest("type muss off, silence, sine, noise oder band sein");
+
+    if (!(args.has("level") && args.has("channel")))
+        return badRequest("Argument level oder channel fehlt");
+
+    // Zu laute Werte ablehnen statt begrenzen: ungültiger Text ergibt 0 und wäre sonst der lauteste Ton
+    signal.levelDb = args.get("level").toFloat();
+    const float maxDb = testSignalMaxDb(signal.type);
+    if (!(signal.levelDb >= TEST_LEVEL_MIN_DB && signal.levelDb <= maxDb))
+        return badRequest("level muss zwischen " + String(TEST_LEVEL_MIN_DB, 0) + " und " + String(maxDb, 0) + " dBFS liegen");
+
+    const String channel = args.get("channel");
+    if (channel != "L" && channel != "R" && channel != "LR")
+        return badRequest("channel muss L, R oder LR sein");
+    signal.left = channel != "R";
+    signal.right = channel != "L";
+    signal.hold = args.get("hold").toInt() == 1;
+
+    if (signal.type != TestSignalType::Noise)
+    {
+        signal.freqHz = args.get("freq").toFloat();
+        if (!(signal.freqHz >= TEST_FREQ_MIN_HZ && signal.freqHz <= TEST_FREQ_MAX_HZ))
+            return badRequest("freq muss zwischen " + String(TEST_FREQ_MIN_HZ, 0) + " und " + String(TEST_FREQ_MAX_HZ, 0) + " Hz liegen");
+    }
+
+    testSignalStart(signal);
+    return ok(type + " " + (signal.type == TestSignalType::Noise ? String("") : String(signal.freqHz, 0) + " Hz, ") +
+              String(signal.levelDb, 1) + " dBFS, " + channel);
 }
 
 // -------------------------------------
@@ -277,10 +353,17 @@ ApiResult apiHandle(const String &path, const ApiArgs &args)
         settingsApplyAllToDsp();
         return ok("Alle Einstellungen an den DSP übertragen");
     }
+    if (path == "/reset")
+    {
+        settingsReset();
+        return ok("Alles zurückgesetzt");
+    }
     if (path == "/calibration")
         return apiCalibration(args);
     if (path == "/diagBypass")
         return apiDiagBypass(args);
+    if (path == "/testSignal")
+        return apiTestSignal(args);
 
     int index = filterIndexFromPath(path, "/bypassFilter");
     if (index >= 0)

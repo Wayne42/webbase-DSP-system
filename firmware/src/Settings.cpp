@@ -11,6 +11,7 @@
 #include <Preferences.h>
 #include "IO.h"
 #include "DSPSignals.h"
+#include "TestSignal.h"
 
 static const char *PREFS_NAMESPACE = "dsp";
 static const char *PREFS_KEY = "settings";
@@ -188,6 +189,7 @@ void settingsMarkChanged()
 // Setzt die Änderungs-Flags aller Komponenten -> applyChangesToDsp() schreibt sie in den DSP
 void settingsApplyAllToDsp()
 {
+    testSignalReset(); // definierter Anfang: kein Testton, Musik an (sofern nicht stumm)
     globalData->getGainPrePtr()->setHasChanged(true);
     globalData->getGainPostPtr()->setHasChanged(true);
     globalData->getMute1Ptr()->setHasChanged(true);
@@ -213,6 +215,50 @@ void settingsApplyAllToDsp()
         }
     }
     Serial.println("[Settings] Alle Einstellungen werden an den DSP übertragen");
+}
+
+void settingsReset()
+{
+    globalData->getGainPrePtr()->setGaindB(0.0f);
+    globalData->getGainPrePtr()->setDiagBypass(false);
+    globalData->getGainPostPtr()->setGaindB(0.0f);
+    globalData->getMute1Ptr()->setMute(1); // Ton an
+
+    globalData->setEqDiagBypass(false);
+    for (uint8_t i = 0; i < NUM_FILTERS; i++)
+    {
+        GlobalData::Filter *filter = globalData->getFilterPtr(i);
+        filter->setFreq(0.0f); // 0 = nicht eingestellt
+        filter->setGain(0.0f);
+        filter->setQ(0.0f);
+        filter->setB0(1.0);
+        filter->setB1(0.0);
+        filter->setB2(0.0);
+        filter->setA1(0.0);
+        filter->setA2(0.0);
+        filter->setBypass(1);
+        filter->setHasChanged(false);
+        filter->setHasChangedBypassed(true); // schreibt neutrale Koeffizienten
+    }
+
+    GlobalData::Compressor *comp = globalData->getCompressorPtr();
+    comp->setCompEnabled(false);
+    comp->setExpEnabled(false);
+    comp->setDiagBypassComp(false);
+    comp->setDiagBypassExp(false);
+    for (uint8_t b = 0; b < GlobalData::Compressor::NUM_BANDS; b++)
+    {
+        comp->setBand(b, -60.0f, -40.0f, 2.0f); // Startwerte, wirken erst nach dem Einschalten
+    }
+
+    GlobalData::Limiter *limiter = globalData->getLimiterPtr(); // bleibt an: Schutz
+    const float defaultThreshold = GlobalData::Limiter::MAIN_THRESHOLD_DB;
+    limiter->setEnabled(true);
+    limiter->setDiagBypass(false);
+    limiter->setThresholdDb(defaultThreshold);
+
+    settingsApplyAllToDsp();
+    settingsMarkChanged();
 }
 
 void settingsLoop()

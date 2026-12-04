@@ -1,7 +1,7 @@
 /*
  * File:           defines.h
  *
- * Created:        Sunday, November 29, 2026 12:25:37 AM
+ * Created:        Friday, December 4, 2026 12:50:05 AM
  * Description:    96kHz_adau1452_cs42448_Filter_Audio IC default download data definitions.
  *
  * This software is distributed in the hope that it will be useful,
@@ -19,8 +19,8 @@
 #ifndef __DEFINES_H__
 #define __DEFINES_H__
 
-#define BufferSize_IC_1     	19554
-#define NumTransactions_IC_1	86
+#define BufferSize_IC_1     	18994
+#define NumTransactions_IC_1	84
 
 #define BufferSize_IC_2     	0
 #define NumTransactions_IC_2	0

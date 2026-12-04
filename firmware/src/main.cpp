@@ -12,6 +12,7 @@
  *   3. Bluetooth starten                                                   -> BleHandler.cpp
  *   4. In loop():
  *      - Bluetooth-Befehle ausführen (setzen Werte + Änderungs-Flags)      -> Api.cpp
+ *      - Testtöne für Hörtest und Kalibrierung steuern                   -> TestSignal.cpp
  *      - geänderte Werte in den DSP schreiben                              -> DSPSignals.cpp
  *      - Einstellungen nach Änderungen speichern, beim Start an DSP senden -> Settings.cpp
  *      - Messwerte (Pegel, Diagnose) per Bluetooth senden                  -> BleHandler.cpp
@@ -21,6 +22,7 @@
 #include "IO.h"         // GlobalData: alle Werte (Filter, Gains, Limiter, Kompressor, ...)
 #include "DSPSignals.h" // SPI-Kommunikation mit dem DSP, DSP-Adressen
 #include "BleHandler.h" // Bluetooth Low Energy
+#include "TestSignal.h" // Testtöne aus dem DSP (Hörtest, Kalibrierung)
 
 #define BAUDRATE 9600 // serieller Monitor: pio device monitor -b 9600
 
@@ -39,6 +41,7 @@ void setup()
 void loop()
 {
     bleLoop();           // Bluetooth-Befehle ausführen, Messwerte senden
+    testSignalLoop();    // Testtöne ein-/ausblenden und nach Ablauf beenden
     applyChangesToDsp(); // geänderte Werte in den DSP schreiben
     settingsLoop();      // Einstellungen speichern; 1 s nach dem Start alles an den DSP senden
 }

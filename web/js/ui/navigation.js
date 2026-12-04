@@ -1,11 +1,11 @@
 // -------------------------------------
-// Darstellung: Reiter (Equalizer / Hörtest / Kalibrierung) und Sprung-Chips im Equalizer.
+// Darstellung: Reiter (Equalizer / Kalibrierung & Hörtest) und Sprung-Chips im Equalizer.
 // Alle Ansichten liegen auf EINER Seite, damit die Bluetooth-Verbindung beim Wechsel bleibt.
 // -------------------------------------
 
 import { $ } from './dom.js';
 
-const VIEW_HASHES = { viewHoertest: '#hoertest', viewCalibration: '#kalibrierung' };
+const VIEW_HASHES = { viewFitting: '#hoertest' };
 
 // Muss nach initFilters() laufen, weil die Filter-Chips dann existieren
 export function initNavigation({ store, actions }) {
@@ -24,7 +24,7 @@ export function initNavigation({ store, actions }) {
         history.replaceState(null, '', VIEW_HASHES[viewId] || location.pathname + location.search);
         window.scrollTo(0, 0);
         store.set({ view: viewId });
-        // Der Hörtest sendet Filter und Pre Gain -> im Equalizer den aktuellen Stand zeigen
+        // Der Hörtest stellt Filter, Kompressor und PostGain ein -> im Equalizer den aktuellen Stand zeigen
         if (viewId === 'viewEq') actions.reloadSettingsIfConnected();
     }
 

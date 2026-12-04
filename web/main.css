@@ -577,110 +577,266 @@ input:checked + .slider:before {
 
 
 /* ===========================
-   Hörtest
+   Kalibrierung & Hörtest (ein Schritt pro Bildschirm)
    =========================== */
-.step {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-size: 13px;
+.fit-card {
+    position: relative; /* Bezug für den Tooltip */
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px;
+    font-size: 17px;
+    line-height: 1.5;
 }
 
-.test-display {
-    text-align: center;
-    padding: 12px 0;
+.fit-card p {
+    margin: 0 0 12px;
 }
 
-.big-value {
-    font-size: 32px;
-    font-weight: 700;
-    margin: 0;
+.fit-step h2 {
+    font-size: 24px;
 }
 
-.level-bar {
+.fit-step h3 {
+    font-size: 16px;
+    margin: 24px 0 8px;
+}
+
+.fit-step > .btn {
+    display: block;
     width: 100%;
-    height: 12px;
-    background: #e9ecef;
-    border-radius: 6px;
-    overflow: hidden;
-    margin: 10px 0;
+    min-height: 48px;
 }
 
-.level-bar-fill {
+.fit-step > .fit-main-btn {
+    min-height: 60px;
+    font-size: 20px;
+}
+
+.fit-step .hint {
+    margin: 20px 0 0;
+}
+
+.fit-link {
+    display: block;
+    margin: 16px auto 0;
+    padding: 8px;
+    color: var(--muted);
+}
+
+/* Fortschritt oben: 1 Vorbereiten ... 4 Ergebnis */
+.fit-progress {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 24px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.fit-progress li {
+    flex: 1;
+    padding-top: 6px;
+    border-top: 4px solid var(--border);
+}
+
+.fit-progress li.done {
+    border-color: var(--accent);
+}
+
+.fit-progress li.active {
+    border-color: var(--accent);
+    color: var(--text);
+    font-weight: 700;
+}
+
+.fit-bar {
+    height: 12px;
+    margin: 20px 0 8px;
+    border-radius: 6px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.fit-bar > div {
     height: 100%;
     width: 0;
-    background: linear-gradient(90deg, #28a745, #e7f708, #dc3545);
-}
-
-.heard-btn {
-    font-size: 18px;
-    padding: 20px;
-}
-
-.band-row {
-    border-bottom: 1px solid var(--border);
-    padding: 6px 0;
-}
-
-.band-row:last-child {
-    border-bottom: none;
-}
-
-.band-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-}
-
-.band-freq {
-    font-weight: 700;
-    width: 64px;
-}
-
-.band-value {
-    flex: 1;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.band-gain {
-    color: var(--accent);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.band-row input[type="range"] {
-    margin: 4px 0 0;
-}
-
-.play-btn {
-    width: 32px;
-    height: 28px;
-    padding: 0;
-    border: none;
     border-radius: 6px;
-    background: var(--neutral);
-    color: #fff;
+    background: var(--accent);
+    transition: width 0.4s;
+}
+
+.fit-bar-text {
+    min-height: 1.5em;
+    text-align: center;
+}
+
+/* Der große Knopf im Hörtest: kein Doppeltipp-Zoom, keine verzögerte Reaktion */
+.fit-step > .fit-heard-btn {
+    min-height: min(50vh, 340px);
+    border-radius: 24px;
+    font-size: 32px;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.fit-heard-btn.is-pressed {
+    background: var(--accent-hover);
+    transform: scale(0.98);
+}
+
+.fit-note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fdf3e1;
+}
+
+.fit-done {
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    text-align: center;
+}
+
+.fit-status {
+    font-size: 15px;
+    text-align: center;
+}
+
+/* Auswahl nebeneinander, z. B. Schwach / Mittel / Stark */
+.fit-choice {
+    margin-bottom: 16px;
+}
+
+.fit-choice-label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.segmented {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.segmented button {
+    flex: 1;
+    min-height: 48px;
+    border: none;
+    border-radius: 7px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
     cursor: pointer;
 }
 
-.play-btn.active {
-    background: var(--danger);
-}
-
-.dsp-toggle,
-.dsp-toggle:hover {
-    background: var(--neutral);
-}
-
-.dsp-toggle.active {
+.segmented button.active {
     background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+}
+
+/* Diagramm: Anhebung je Band */
+.boost-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.boost-chart text {
+    font-size: 14px;
+    fill: var(--muted);
+}
+
+.boost-chart .boost-value {
+    fill: var(--text);
+    font-weight: 700;
+}
+
+.boost-chart .grid {
+    stroke: #e7e7e7;
+}
+
+.boost-chart .axis {
+    stroke: #c2c2c2;
+}
+
+.boost-chart .boost-bar {
+    fill: #1b64be;
+}
+
+.boost-chart .boost-hit {
+    fill: transparent;
+}
+
+.boost-chart .boost-hit:hover,
+.boost-chart .boost-hit:focus {
+    fill: rgba(31, 41, 51, 0.05);
+    outline: none;
+}
+
+/* Begründungen: aufklappbar je Baustein */
+.fit-explain {
+    border-top: 1px solid var(--border);
+}
+
+.fit-explain:last-child {
+    border-bottom: 1px solid var(--border);
+}
+
+.fit-explain summary {
+    padding: 12px 0;
+    cursor: pointer;
+}
+
+.fit-explain summary span {
+    display: block;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.fit-explain dl {
+    margin: 0 0 12px;
+}
+
+.fit-row {
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    background: var(--bg);
+}
+
+.fit-row dt {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.fit-row.is-neutral dt strong {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.fit-row dd {
+    margin: 2px 0 0;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+@media (max-width: 600px) {
+    /* Diagramm wird skaliert -> Schrift in SVG-Einheiten größer, damit sie lesbar bleibt */
+    .boost-chart text {
+        font-size: 22px;
+    }
+
+    .fit-progress {
+        font-size: 12px;
+    }
 }
 
 
@@ -709,6 +865,12 @@ input:checked + .slider:before {
 
 .system-text strong {
     color: var(--text);
+}
+
+.system-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .system-btn {
@@ -1228,7 +1390,7 @@ input:checked + .slider:before {
 
 
 /* ===========================
-   Kalibrierung und dB-SPL-Anzeigen
+   dB-SPL-Anzeige (nach dem Einmessen)
    =========================== */
 .meter-spl {
     margin: 8px 0 0;
@@ -1239,85 +1401,4 @@ input:checked + .slider:before {
 
 .meter-spl:empty {
     display: none;
-}
-
-#calCard {
-    max-width: 760px;
-}
-
-.cal-current {
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: var(--bg);
-    font-size: 14px;
-}
-
-.cal-current.is-valid {
-    background: var(--accent-soft);
-}
-
-.cal-steps {
-    margin: 0 0 12px;
-    padding-left: 20px;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.cal-steps li {
-    margin-bottom: 12px;
-}
-
-.cal-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    margin-top: 6px;
-}
-
-.cal-row .btn {
-    margin-top: 0;
-}
-
-.cal-live {
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.cal-live strong {
-    color: var(--text);
-}
-
-.cal-result {
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    margin-bottom: 8px;
-}
-
-.cal-result p:first-child {
-    margin-top: 0;
-    line-height: 1.6;
-}
-
-.cal-reference {
-    max-width: 160px;
-}
-
-.cal-details {
-    margin: 12px 0;
-    font-size: 13px;
-}
-
-.cal-details summary {
-    cursor: pointer;
-    color: var(--muted);
-}
-
-.cal-delete {
-    align-self: flex-start;
-    color: var(--muted);
-    font-size: 13px;
 }

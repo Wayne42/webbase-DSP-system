@@ -7,11 +7,11 @@
 //   settings     gespeicherte Einstellungen vom ESP32 (Befehl /settings) oder null
 //   loadError    Text, wenn die Einstellungen nicht geladen werden konnten
 //   calibration  { valid, offset }  dB SPL = dBFS + offset
-//   diagBypass   { eq, comp, exp, limiter }  vorübergehend umgangen
+//   diagBypass   { pre, eq, comp, exp, limiter }  vorübergehend umgangen
 //   rtaFreqs     Bandfrequenzen der Diagnose vom ESP32 (oder null)
 //   liveMeter    Live-Messwerte eingeschaltet?
 //   meter        letzte Messwerte { Left, Right, Gains, Rta } oder null
-//   view         sichtbare Ansicht: 'viewEq' | 'viewHoertest' | 'viewCalibration'
+//   view         sichtbare Ansicht: 'viewEq' | 'viewFitting'
 // -------------------------------------
 
 export function createStore(initialState) {

@@ -1,6 +1,6 @@
 # Webbase-DSP-System
 
-Ein Hochschulprojekt: Ein [ADAU1452](#abk-adau1452)-[DSP](#abk-dsp) (96 [kHz](#abk-hz)) bildet Hörgeräte-Funktionen für Stereo-Lautsprecher nach. Ein [ESP32](#abk-esp32) steuert den [DSP](#abk-dsp) per [SPI](#abk-spi). Bedient wird alles über eine Weboberfläche, die per Bluetooth mit dem [ESP32](#abk-esp32) spricht. Das Repository enthält die [ESP32](#abk-esp32)-Firmware, die Weboberfläche und die [DSP](#abk-dsp)-Konfiguration.
+Ein Hochschulprojekt: Ein [ADAU1452](#abk-adau1452)-[DSP](#abk-dsp) (48 [kHz](#abk-hz)) bildet Hörgeräte-Funktionen für Stereo-Lautsprecher nach. Ein [ESP32](#abk-esp32) steuert den [DSP](#abk-dsp) per [SPI](#abk-spi). Bedient wird alles über eine Weboberfläche, die per Bluetooth mit dem [ESP32](#abk-esp32) spricht. Das Repository enthält die [ESP32](#abk-esp32)-Firmware, die Weboberfläche und die [DSP](#abk-dsp)-Konfiguration.
 
 + Geräte:
     + [ESP32](#abk-esp32) (Arduino)
@@ -77,7 +77,7 @@ cd webbase-DSP-system
  + **[ESP32](#abk-esp32)-Firmware:** In [VS Code](#abk-vscode) mit PlatformIO flashen (`pio run -t upload`).
  + **[ADAU1452](#abk-adau1452)-Firmware:** SigmaStudio-Projekt öffnen und auf den [DSP](#abk-dsp) laden. Für den Self-Boot ins [EEPROM](#abk-eeprom) schreiben, sonst startet der [DSP](#abk-dsp) mit einem alten Programm.
  + **Weboberfläche:** GitHub-Pages-Seite in Chrome oder Edge öffnen &rarr; „Per Bluetooth verbinden“ &rarr; „DSP-Hoergeraet“ wählen &rarr; [PIN](#abk-pin) 246813 (siehe `firmware/include/BleHandler.h`). Die Seite lässt sich als App installieren ([PWA](#abk-pwa)).
- + **Ansichten:** Equalizer (alle Einstellungen, Ausgangspegel, Diagnose), Hörtest (Pre Gain und [EQ](#abk-eq) aus der eigenen Hörschwelle) und Kalibrierung ([dBFS](#abk-dbfs) in [dB SPL](#abk-dbspl) umrechnen, per Handy-Mikrofon).
+ + **Ansichten:** Equalizer (alle Einstellungen, Ausgangspegel, Diagnose) und Kalibrierung & Hörtest (misst den Hörplatz mit dem Handy-Mikrofon ein, macht einen Hörtest und stellt [EQ](#abk-eq), Kompressor und Expander passend ein).
 
 
 ## Signalkette und Komponenten
@@ -93,22 +93,28 @@ Eingang → PreGain → Kompressor + Expander (4 Bänder) → EQ (8 Filter) → 
 | Kompressor ([WDRC](#abk-wdrc)), 4 Bänder | Trennung 700 / 1500 / 3500 [Hz](#abk-hz), Schwelle −40 [dBFS](#abk-dbfs), Ratio 2:1 / Schwelle −90 … 0 [dBFS](#abk-dbfs), Ratio 1 … 10 | Leise Töne werden voll angehoben, laute weniger. Pro Band, weil der Hörverlust von der Frequenz abhängt. Er senkt nur ab, die Anhebung macht der [EQ](#abk-eq). |
 | Kompressor-Zeiten | Hold 5 [ms](#abk-ms), Attack/Release fest in SigmaStudio (Ziel 5 / 100 [ms](#abk-ms)) | Folgen den Silben der Sprache, ohne zu „pumpen“. |
 | Cross Link (Kompressor) | aus | Mit Cross Link an war der rechte Kanal stumm. [L](#abk-lr) und [R](#abk-lr) regeln deshalb getrennt, aber mit gleichen Kurven. |
-| [EQ](#abk-eq), 8 Filter | 250, 500, 1[k](#abk-hz), 2[k](#abk-hz), 4[k](#abk-hz), 6[k](#abk-hz), 8[k](#abk-hz), 16[k](#abk-hz) [Hz](#abk-hz), [Q](#abk-q) 1,4, Gain aus dem Hörtest | Frequenzabhängige Anhebung nach Audiogramm. Bypass = neutrale Koeffizienten. |
+| [EQ](#abk-eq), 8 Filter | 250, 500, 1[k](#abk-hz), 2[k](#abk-hz), 4[k](#abk-hz), 6[k](#abk-hz), 8[k](#abk-hz), 16[k](#abk-hz) [Hz](#abk-hz), [Q](#abk-q) 1,4 … 2,8, Gain aus dem Hörtest (Filter 8 bleibt dabei neutral) | Frequenzabhängige Anhebung nach Audiogramm. Bypass = neutrale Koeffizienten. |
 | PostGain | 0 [dB](#abk-db) / −30 … +30 [dB](#abk-db) | Gesamtlautstärke. Sitzt vor dem Limiter, damit der Limiter unabhängig von der Lautstärke schützt. |
 | Limiter | −3 [dBFS](#abk-dbfs) / −24 … −3 [dBFS](#abk-dbfs), aus = +27 [dBFS](#abk-dbfs) | Schützt Ohren und Lautsprecher und fängt [EQ](#abk-eq)-Spitzen ab. Gesteuert über gegenläufige Pre/Post-Gains, weil die Kennlinie im [DSP](#abk-dsp) eine feste Tabelle ist. Grenze in [dBFS](#abk-dbfs), nicht in [dB SPL](#abk-dbspl). |
 | Mute | Start: Ton an | Startwert wie im [DSP](#abk-dsp), damit nach dem Einschalten nicht alles stumm ist. |
-| Diagnose (8-Band-Pegel) | 4 Messpunkte: vorher [L](#abk-lr)/[R](#abk-lr) (nach dem Eingang), nachher [L](#abk-lr)/[R](#abk-lr) (vor dem Ausgang) | Zeigt pro Band, was die ganze Kette verändert. |
+| Diagnose (7-Band-Pegel, 250 [Hz](#abk-hz) bis 8 [kHz](#abk-hz)) | 4 Messpunkte: vorher [L](#abk-lr)/[R](#abk-lr) (nach dem Eingang), nachher [L](#abk-lr)/[R](#abk-lr) (vor dem Ausgang) | Zeigt pro Band, was die ganze Kette verändert. |
 | Ausgangspegel | [L](#abk-lr)/[R](#abk-lr) am Ausgang, Live-Messwerte standardmäßig aus | Misst am Ende der Kette. Die laufende Abfrage verursachte ein Störgeräusch, deshalb per Schalter abschaltbar (aus = der [DSP](#abk-dsp) wird gar nicht abgefragt). |
-| Kalibrierung | Versatz [dBFS](#abk-dbfs) → [dB SPL](#abk-dbspl), Mikrofon-Korrektur Startwert 112,4 [dB](#abk-db) | Handy-Mikrofon misst am Hörplatz, gleichzeitig der Ausgangspegel des [DSP](#abk-dsp). Danach zeigen Ausgangspegel und Limiter reale Lautstärken. Ohne Schallpegelmesser ca. ±5 [dB](#abk-db) genau, mit Referenzwert genau. |
+| PreGain aus dem Hörtest (Mindest-Boost) | Rauschen wird lauter, bis man es gerade hört; Anhebung 0 … +20 [dB](#abk-db), dabei PostGain −10 [dB](#abk-db) | Leise Stellen der Musik (−60 [dBFS](#abk-dbfs)) sollen gerade hörbar ankommen. Vorher wird alles zurückgesetzt, damit alte Einstellungen das Ergebnis nicht verfälschen. |
+| Einmessen | Versatz [dBFS](#abk-dbfs) → [dB SPL](#abk-dbspl), insgesamt und je Band; Mikrofon-Korrektur 112,4 [dB](#abk-db) | Das Handy-Mikrofon misst am Hörplatz, wie laut der [DSP](#abk-dsp) dort ankommt. Nur so ist die Hörschwelle mit normalem Hören und normaler Sprache vergleichbar. Ca. ±5 [dB](#abk-db) genau. |
+| Hörtest | 7 schmale Rauschbänder 250 [Hz](#abk-hz) … 8 [kHz](#abk-hz), gehört: 10 [dB](#abk-db) leiser, nicht gehört: 5 [dB](#abk-db) lauter | Feste Stufen sind genauer als ein gleitend lauter werdender Ton. Rauschbänder schwanken im Raum weniger als Sinustöne. |
+| [EQ](#abk-eq) aus dem Hörtest | Hörschwelle + 5 [dB](#abk-db) − Sprachpegel (mit PreGain), dazu 15 / 30 / 45 % des Hörverlusts, den der PreGain nicht ausgleicht, ab 10 [dB](#abk-db), höchstens 15 [dB](#abk-db) | Sprache wird hörbar, schlecht gehörte Bereiche zusätzlich deutlicher. Jedes Band für sich; die Überlappung der Filter ist herausgerechnet. Wer normal hört, bekommt keine Anhebung. |
+| Kompressor aus dem Hörtest | ab 20 / 40 / 60 [dB](#abk-db) Hörverlust 1,5:1 / 2:1 / 2,5:1, Schwelle 5 [dB](#abk-db) über normaler Sprache | Laute Töne wirken trotz Hörverlust fast so laut wie sonst und müssen gebremst werden, wo der [EQ](#abk-eq) anhebt. |
+| Expander aus dem Hörtest | nur wo angehoben wird, 25 [dB](#abk-db) unter normaler Sprache und 10 [dB](#abk-db) unter den leisen Stellen | Sonst würde die Anhebung auch leises Rauschen hörbar machen. |
+| Testsignale | Rauschbänder bis −15 [dBFS](#abk-dbfs), rosa Rauschen bis −20 [dBFS](#abk-dbfs), Sinus bis −10 [dBFS](#abk-dbfs), höchstens 60 s | Erzeugt der [DSP](#abk-dsp) selbst, damit der Ton aus den Lautsprechern kommt und nicht aus dem Handy. Sie umgehen Limiter und [EQ](#abk-eq), deshalb ist der Pegel fest begrenzt. Die Musik ist solange stumm. |
 
 
 ## Weitere Hinweise
 
 - **Nur Bluetooth, kein [WLAN](#abk-wlan):** Der [ESP32](#abk-esp32) wird ausschließlich per Bluetooth gesteuert ([BLE](#abk-ble), Gerät „DSP-Hoergeraet“, Kopplung mit [PIN](#abk-pin)). Grund: Bluetooth und Mikrofon brauchen im Browser [HTTPS](#abk-https), das der [ESP32](#abk-esp32) nicht liefern kann. Deshalb liegt die Weboberfläche auf GitHub Pages.
-- **Einstellungen auf dem [ESP32](#abk-esp32):** Sie liegen im [NVS](#abk-nvs) und bleiben auch beim Flashen neuer Firmware erhalten. Nach dem Einschalten werden sie automatisch an den [DSP](#abk-dsp) gesendet, außerdem per Knopf „Alle an DSP senden“. Die Weboberfläche lädt alle Werte vom [ESP32](#abk-esp32), damit es nur eine gültige Quelle gibt.
+- **Einstellungen auf dem [ESP32](#abk-esp32):** Sie liegen im [NVS](#abk-nvs) und bleiben auch beim Flashen neuer Firmware erhalten. Nach dem Einschalten werden sie automatisch an den [DSP](#abk-dsp) gesendet, außerdem per Knopf „Alle an DSP senden“. „Alles zurücksetzen“ stellt den Klang auf neutral (Gains 0 dB, Filter, Kompressor und Expander aus); der Limiter bleibt zum Schutz an. Die Weboberfläche lädt alle Werte vom [ESP32](#abk-esp32), damit es nur eine gültige Quelle gibt.
 - **[DSP](#abk-dsp)-Adressen:** Jeder SigmaStudio-Export kann alle Adressen verschieben, auch die Safeload-Register. Deshalb nach jedem Export `firmware/include/DSPSignals.h` mit `dsp/ParamAddress.dat` abgleichen.
 - **Diagnose-Bypass:** In der Diagnose lassen sich [EQ](#abk-eq), Kompressor, Expander und Limiter einzeln oder alle zusammen umgehen, außerdem lässt sich die Anzeige anhalten. Der Bypass wird nicht gespeichert, damit ein vergessener Bypass nach einem Neustart weg ist.
-- **Befehle:** alle in `firmware/src/Api.cpp` (z. B. `/limiter`, `/compressor`, `/settings`, `/applyAll`, `/diagBypass`, `/calibration`). Die Weboberfläche ruft sie in `web/js/services/dsp-api.js` auf.
+- **Befehle:** alle in `firmware/src/Api.cpp` (z. B. `/limiter`, `/compressor`, `/settings`, `/applyAll`, `/reset`, `/diagBypass`, `/calibration`, `/testSignal`). Die Weboberfläche ruft sie in `web/js/services/dsp-api.js` auf.
 - **Weboberfläche in Schichten:** Darstellung, Abfragen vom [ESP32](#abk-esp32) und Berechnungen sind getrennt (siehe Projektstruktur). Wer nur das Aussehen ändert, fasst `index.html`, `main.css` und die passende Datei in `web/js/ui/` an. Keine Build-Werkzeuge, die Dateien laufen direkt im Browser.
 
 
@@ -123,6 +129,7 @@ webbase-DSP-system/
 │  ├─ src/Api.cpp         alle Befehle der Weboberfläche
 │  ├─ src/BleHandler.cpp  Bluetooth: Befehle empfangen, Antworten + Messwerte senden
 │  ├─ src/DSPSignals.cpp  SPI zum DSP, Filterkoeffizienten
+│  ├─ src/TestSignal.cpp  Testtöne im DSP ein- und ausblenden
 │  ├─ src/IO.cpp          Einstellungen und Messwerte im Speicher
 │  ├─ src/Settings.cpp    Einstellungen im NVS speichern, beim Start an den DSP senden
 │  └─ include/DSPSignals.h  DSP-Adressen (nach jedem SigmaStudio-Export abgleichen!)
