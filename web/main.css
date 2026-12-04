@@ -209,7 +209,7 @@ h2 {
 
 .filter-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 16px;
     margin-bottom: 16px;
 }
@@ -243,6 +243,109 @@ h2 {
 
 .card-head h2 {
     margin: 0;
+}
+
+/* Einklappen: Überschrift ist der Knopf, alles andere wird ausgeblendet (js/ui/collapsible.js) */
+.collapse-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.collapse-btn::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 3px;
+    border: solid var(--muted);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.15s;
+}
+
+.is-collapsed > h2 .collapse-btn::before,
+.is-collapsed > .card-head .collapse-btn::before {
+    transform: rotate(-45deg);
+}
+
+.is-collapsed > :not(h2):not(.card-head) {
+    display: none;
+}
+
+.card.is-collapsed {
+    align-self: start; /* nicht auf die Höhe der Nachbarkarte strecken */
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.card.is-collapsed > h2 {
+    margin: 0;
+}
+
+/* Filter: je Wert eine Zeile aus Name, Slider und Feld */
+.filter-section > .card-head {
+    margin: 12px 0 4px;
+}
+
+.filter-section .section-title {
+    margin: 0;
+}
+
+.filter-section > .card-head .link-btn {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.filter-grid {
+    align-items: start;
+}
+
+.filter-card h2 small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.filter-summary {
+    display: none;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.filter-card.is-collapsed .filter-summary {
+    display: inline;
+}
+
+.filter-row {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) 94px;
+    align-items: center;
+    gap: 8px;
+}
+
+.filter-row label {
+    margin: 0;
+}
+
+.filter-row input[type="text"] {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    text-align: right;
+}
+
+.filter-row + .filter-row {
+    margin-top: 4px;
 }
 
 .filter-card.is-bypassed {
@@ -313,12 +416,6 @@ input[type="range"] {
     font-size: 12px;
     color: var(--muted);
     pointer-events: none;
-}
-
-.field-row {
-    display: grid;
-    grid-template-columns: 1.3fr 1fr 0.8fr;
-    gap: 8px;
 }
 
 .gain-control {

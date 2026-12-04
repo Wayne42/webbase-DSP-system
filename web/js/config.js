@@ -9,6 +9,14 @@ export const FILTER_COUNT = 8;
 // Eingabegrenzen
 export const GAIN_LIMIT_DB = 30; // Pre/Post Gain: -30 ... +30 dB
 export const FILTER_LIMITS = { freqMin: 10, freqMax: 20000, gainMin: -45, gainMax: 45 };
+// Bereich der Slider; im Feld daneben sind auch Werte außerhalb möglich (bis FILTER_LIMITS)
+export const FILTER_SLIDERS = {
+    freq: { min: 20, max: 20000, log: true },
+    gain: { min: -20, max: 20, step: 0.5 },
+    q: { min: 0.3, max: 10, log: true }
+};
+// Anzeige für Filter, die noch nicht eingestellt sind (neutral, wird nicht gesendet)
+export const FILTER_DEFAULTS = [250, 500, 1000, 2000, 4000, 6000, 8000, 16000].map(freq => ({ freq, gain: 0, q: 1.4 }));
 export const FILTER_TYPE = 'bell';
 
 // Firmware: GlobalData::Limiter (MIN_THRESHOLD_DB / MAIN_THRESHOLD_DB)

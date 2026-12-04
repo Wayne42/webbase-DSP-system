@@ -56,6 +56,7 @@ function initScrollSpy(subnav) {
         let active = 0;
         let activeTop = -Infinity;
         targets.forEach((el, i) => {
+            if (!el.offsetParent) return; // eingeklappter Abschnitt
             const top = el.getBoundingClientRect().top;
             if (top <= offset && top > activeTop + 1) {
                 active = i;

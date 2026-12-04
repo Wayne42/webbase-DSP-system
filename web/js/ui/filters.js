@@ -1,11 +1,17 @@
 // -------------------------------------
 // Darstellung: Filter 1 ... FILTER_COUNT (Karten aus dem Template #filterTemplate) und
-// die Sprung-Chips F1 ... F8 in der Navigation
+// die Sprung-Chips F1 ... F8 in der Navigation.
+// Frequenz, Gain und Q je per Slider; das kleine Feld daneben zeigt den Wert und nimmt genaue Eingaben an.
+// Gesendet wird beim Loslassen des Sliders bzw. nach einer Eingabe.
 // -------------------------------------
 
-import { FILTER_COUNT, FILTER_TYPE } from '../config.js';
-import { $, runCommand, sendOnEnter, setStatus } from './dom.js';
+import { FILTER_COUNT, FILTER_DEFAULTS, FILTER_SLIDERS, FILTER_TYPE } from '../config.js';
+import { $, runCommand, setStatus } from './dom.js';
+import { formatCompact, formatDbChange, formatFreq, parseNumber } from '../logic/numbers.js';
+import { positionToValue, SLIDER_STEPS, valueToPosition } from '../logic/slider-scale.js';
 import { validateFilter } from '../logic/validation.js';
+
+const KEYS = ['freq', 'gain', 'q'];
 
 export function initFilters({ api, store }) {
     const template = $('filterTemplate');
@@ -15,20 +21,15 @@ export function initFilters({ api, store }) {
 
     for (let n = 1; n <= FILTER_COUNT; n++) {
         const card = template.content.firstElementChild.cloneNode(true);
-        const part = role => card.querySelector(`[data-role="${role}"]`);
         card.id = `filterCard${n}`;
-        part('title').textContent = `Filter ${n}`;
 
-        // IDs für Labels (Zugänglichkeit) und Tests
+        // IDs für Labels (Zugänglichkeit) und Tests, z. B. freqFilter1, freqSliderFilter1
         const parts = {};
-        for (const role of ['bypass', 'type', 'freq', 'gain', 'q', 'send', 'output']) {
-            parts[role] = part(role);
-            parts[role].id = `${role}Filter${n}`;
-        }
-        part('typeLabel').htmlFor = parts.type.id;
-        part('freqLabel').htmlFor = parts.freq.id;
-        part('gainLabel').htmlFor = parts.gain.id;
-        part('qLabel').htmlFor = parts.q.id;
+        card.querySelectorAll('[data-role]').forEach(element => {
+            parts[element.dataset.role] = element;
+            element.id = `${element.dataset.role}Filter${n}`;
+        });
+        parts.title.textContent = `Filter ${n}`;
         grid.appendChild(card);
 
         const chip = document.createElement('a');
@@ -41,10 +42,48 @@ export function initFilters({ api, store }) {
         const filter = { card, chip, parts };
         filters.push(filter);
 
-        [parts.freq, parts.gain, parts.q].forEach(input => sendOnEnter(input, parts.send));
-        parts.send.addEventListener('click', () => sendFilter(n, filter));
+        KEYS.forEach(key => {
+            const slider = parts[`${key}Slider`];
+            const input = parts[key];
+            slider.max = SLIDER_STEPS;
+            parts[`${key}Label`].htmlFor = slider.id;
+            slider.addEventListener('input', () => {
+                input.value = formatCompact(positionToValue(Number(slider.value), FILTER_SLIDERS[key]));
+                showSummary(filter);
+            });
+            slider.addEventListener('change', () => sendFilter(n, filter));
+            input.addEventListener('change', () => { // Enter oder Feld verlassen
+                showSlider(filter, key);
+                showSummary(filter);
+                sendFilter(n, filter);
+            });
+        });
         parts.bypass.addEventListener('click', () => toggleBypass(n, filter));
+        showValues(filter, FILTER_DEFAULTS[n - 1]);
         showBypass(filter, false);
+    }
+
+    function showSlider({ parts }, key) {
+        const value = parseNumber(parts[key].value);
+        if (value === null) return;
+        const slider = parts[`${key}Slider`];
+        slider.value = valueToPosition(value, FILTER_SLIDERS[key]);
+        slider.setAttribute('aria-valuetext', parts[key].value);
+    }
+
+    // Kurzfassung in der Überschrift, sichtbar wenn die Karte eingeklappt ist
+    function showSummary({ parts }) {
+        const freq = parseNumber(parts.freq.value);
+        const gain = parseNumber(parts.gain.value);
+        parts.summary.textContent = freq === null || gain === null ? '' : `${formatFreq(freq)} · ${formatDbChange(gain)}`;
+    }
+
+    function showValues(filter, values) {
+        KEYS.forEach(key => {
+            filter.parts[key].value = String(values[key]).replace('.', ',');
+            showSlider(filter, key);
+        });
+        showSummary(filter);
     }
 
     // Bypass-Zustand in Knopf, Karte und Sprung-Chip anzeigen
@@ -62,7 +101,7 @@ export function initFilters({ api, store }) {
             setStatus(parts.output, error, 'error');
             return;
         }
-        runCommand(parts.output.id, () => api.setFilter(n, { ...value, type: parts.type.value || FILTER_TYPE }));
+        runCommand(parts.output.id, () => api.setFilter(n, { ...value, type: FILTER_TYPE }));
         showBypass(filter, false); // neue Werte heben den Bypass auf (die Firmware macht das ebenso)
     }
 
@@ -76,10 +115,9 @@ export function initFilters({ api, store }) {
     store.subscribe(({ settings }) => {
         if (!settings) return;
         settings.filters.slice(0, FILTER_COUNT).forEach((saved, i) => {
-            const filter = filters[i];
-            // nicht eingestellt (z. B. nach dem Zurücksetzen): Felder leer, es gelten die Platzhalter
-            ['freq', 'gain', 'q'].forEach(key => { filter.parts[key].value = saved.configured ? saved[key] : ''; });
-            showBypass(filter, saved.bypass === 1);
+            // nicht eingestellt (z. B. nach dem Zurücksetzen): neutrale Startwerte zeigen
+            showValues(filters[i], saved.configured ? saved : FILTER_DEFAULTS[i]);
+            showBypass(filters[i], saved.bypass === 1);
         });
     }, ['settings']);
 

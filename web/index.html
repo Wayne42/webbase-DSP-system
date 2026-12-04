@@ -70,7 +70,7 @@
              Metering + Pre Gain
              ======================= -->
         <section class="row">
-            <div class="card" id="sectionMeter">
+            <div class="card" id="sectionMeter" data-collapsible>
                 <div class="card-head">
                     <h2>Ausgangspegel</h2>
                     <label class="switch" title="Live-Messwerte (Pegel und Diagnose)">
@@ -95,7 +95,7 @@
                 <p class="meter-spl" id="meterSpl"></p>
             </div>
 
-            <div class="card" id="sectionPre">
+            <div class="card" id="sectionPre" data-collapsible>
                 <h2>Pre Gain</h2>
                 <div class="gain-control">
                     <input type="range" id="gainPreSlider" min="-30" max="30" step="0.5" value="0"
@@ -115,7 +115,7 @@
              Tabelle und Diagramm: js/ui/compressor.js
              ======================= -->
         <section class="row">
-            <div class="card" id="sectionComp">
+            <div class="card" id="sectionComp" data-collapsible>
                 <h2>Kompressor &amp; Expander</h2>
                 <p class="hint">Pro Band: Laute Töne werden abgesenkt (Kompressor), sehr leise Geräusche
                     wie Rauschen ebenfalls (Expander 1:2). Gilt für L und R gleich. Die Anhebung leiser
@@ -165,45 +165,43 @@
         <!-- =======================
              Filter 1 … FILTER_COUNT (js/ui/filters.js erzeugt sie aus dem Template)
              ======================= -->
-        <h2 class="section-title">Filter</h2>
-        <section class="filter-grid" id="filterGrid"></section>
+        <section class="filter-section" id="sectionFilters" data-collapsible>
+            <div class="card-head">
+                <h2 class="section-title">Filter</h2>
+                <button type="button" id="filtersToggleAll" class="link-btn">Alle einklappen</button>
+            </div>
+            <div class="filter-grid" id="filterGrid"></div>
+        </section>
 
         <template id="filterTemplate">
-            <div class="card filter-card">
+            <div class="card filter-card" data-collapsible>
                 <div class="card-head">
-                    <h2 data-role="title">Filter</h2>
+                    <h2><span data-role="title"></span><small>Bell</small><span data-role="summary" class="filter-summary"></span></h2>
                     <button data-role="bypass" class="toggle-btn" title="Filter umgehen">Bypass</button>
                 </div>
-
-                <label data-role="typeLabel">Typ</label>
-                <select data-role="type">
-                    <option value="bell">Bell</option>
-                </select>
-
-                <div class="field-row">
-                    <div>
-                        <label data-role="freqLabel">Frequenz</label>
-                        <div class="field field-unit">
-                            <input type="text" data-role="freq" inputmode="decimal" placeholder="1000">
-                            <span class="unit">Hz</span>
-                        </div>
-                    </div>
-                    <div>
-                        <label data-role="gainLabel">Gain</label>
-                        <div class="field field-unit">
-                            <input type="text" data-role="gain" inputmode="decimal" placeholder="0">
-                            <span class="unit">dB</span>
-                        </div>
-                    </div>
-                    <div>
-                        <label data-role="qLabel">Q</label>
-                        <div class="field">
-                            <input type="text" data-role="q" inputmode="decimal" placeholder="1">
-                        </div>
+                <div class="filter-row">
+                    <label data-role="freqLabel">Frequenz</label>
+                    <input type="range" data-role="freqSlider" min="0" step="1">
+                    <div class="field field-unit">
+                        <input type="text" data-role="freq" inputmode="decimal" aria-label="Frequenz, genauer Wert">
+                        <span class="unit">Hz</span>
                     </div>
                 </div>
-
-                <button data-role="send" class="btn">Senden</button>
+                <div class="filter-row">
+                    <label data-role="gainLabel">Gain</label>
+                    <input type="range" data-role="gainSlider" min="0" step="1">
+                    <div class="field field-unit">
+                        <input type="text" data-role="gain" inputmode="decimal" aria-label="Gain, genauer Wert">
+                        <span class="unit">dB</span>
+                    </div>
+                </div>
+                <div class="filter-row">
+                    <label data-role="qLabel">Q</label>
+                    <input type="range" data-role="qSlider" min="0" step="1">
+                    <div class="field">
+                        <input type="text" data-role="q" inputmode="decimal" aria-label="Q, genauer Wert">
+                    </div>
+                </div>
                 <p data-role="output" class="status"></p>
             </div>
         </template>
@@ -212,7 +210,7 @@
              Post Gain + Limiter + Mute
              ======================= -->
         <section class="row">
-            <div class="card" id="postFilterContainer">
+            <div class="card" id="postFilterContainer" data-collapsible>
                 <h2>Post Gain</h2>
                 <div class="gain-control">
                     <input type="range" id="gainPostSlider" min="-30" max="30" step="0.5" value="0"
@@ -226,7 +224,7 @@
                 <p id="outputGainPost" class="status"></p>
             </div>
 
-            <div class="card" id="sectionLimiter">
+            <div class="card" id="sectionLimiter" data-collapsible>
                 <div class="card-head">
                     <h2>Limiter</h2>
                     <label class="switch" title="Limiter an/aus">
@@ -267,7 +265,7 @@
              Kennzahlen, Diagramme und Tabelle: js/ui/diagnosis.js
              ======================= -->
         <section class="row">
-            <div class="card" id="sectionRta">
+            <div class="card" id="sectionRta" data-collapsible>
                 <div class="card-head">
                     <h2>Diagnose: Pegel pro Band</h2>
                     <div class="rta-channel" role="group" aria-label="Kanal">
