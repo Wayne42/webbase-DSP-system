@@ -34,4 +34,9 @@ src/services/ble/            Bluetooth: index (ble, useBleStatus, useMeter), tra
                              command-queue (Tempo: max. 3 unterwegs, neuester Wert gewinnt),
                              protocol (Stücke, JSON, Messwerte), speed-test, *.test.ts
 src/components/ConnectionButton  Bluetooth-Knopf oben rechts
+src/calibration/steps.ts     Ablauf der Kalibrierung (alle Bildschirme, Gruppen)
+src/calibration/store.ts     Zustand der Kalibrierung (Schritt, Eingaben, im Browser gespeichert)
+src/calibration/demo.ts      PLATZHALTER: Mikrofon und EQ-Rechnung vorgetäuscht (wird ersetzt)
+src/components/calibration/  je Schritt eine Datei + Fortschritt, Fußleiste, EQ-Diagramm, CSS
+src/pages/CalibrationPage    setzt die Kalibrierung zusammen (wann darf man weiter?)
 ```

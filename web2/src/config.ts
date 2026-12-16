@@ -25,3 +25,16 @@ export const BLE = {
   /** nach so vielen erfolglosen Versuchen aufgeben (dann wieder per Knopf) */
   reconnectMaxAttempts: 30,
 } as const;
+
+export const CALIBRATION = {
+  /** Reihenfolge der Töne im Test: Mitte zuerst (am leichtesten zu hören), dann hoch, dann tief. */
+  frequencies: [1000, 2000, 4000, 6000, 8000, 500, 250],
+  /** Reglerbereich der Testtöne in dBFS. PLATZHALTER, bis feststeht, welche Pegel der DSP wirklich abspielt. */
+  levelMinDb: -60,
+  levelMaxDb: 0,
+  levelStepDb: 1,
+  /** Expander-Schwelle in dBFS (Grundrauschen ausblenden): ganz links = aus. PLATZHALTER-Bereich. */
+  expanderMinDb: -100,
+  expanderMaxDb: -40,
+  expanderStepDb: 1,
+} as const;

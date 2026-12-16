@@ -1,9 +1,10 @@
 // Gemeinsamer Rahmen für jeden Bildschirm: obere Leiste (Menü-Knopf, Titel, rechts eigene Aktionen
 // und immer der Bluetooth-Knopf) und scrollbarer Inhalt.
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
   IonMenuButton,
   IonPage,
@@ -17,10 +18,16 @@ interface Props {
   title: string;
   /** rechts in der oberen Leiste, z. B. Knöpfe */
   actions?: ReactNode;
+  /** unter der Leiste, scrollt nicht mit (z. B. Fortschritt) */
+  subheader?: ReactNode;
+  /** fester Bereich unten, scrollt nicht mit (z. B. Zurück/Weiter) */
+  footer?: ReactNode;
+  /** Zugriff auf den Inhaltsbereich, z. B. um nach oben zu scrollen */
+  contentRef?: Ref<HTMLIonContentElement>;
   children: ReactNode;
 }
 
-export default function PageLayout({ title, actions, children }: Props) {
+export default function PageLayout({ title, actions, subheader, footer, contentRef, children }: Props) {
   return (
     <IonPage>
       <IonHeader>
@@ -34,8 +41,12 @@ export default function PageLayout({ title, actions, children }: Props) {
             <ConnectionButton />
           </IonButtons>
         </IonToolbar>
+        {subheader}
       </IonHeader>
-      <IonContent className="ion-padding">{children}</IonContent>
+      <IonContent className="ion-padding" ref={contentRef}>
+        {children}
+      </IonContent>
+      {footer && <IonFooter>{footer}</IonFooter>}
     </IonPage>
   );
 }

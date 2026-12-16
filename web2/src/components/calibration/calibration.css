@@ -1,0 +1,398 @@
+/* Aussehen der Kalibrierung. Farben nur über Variablen aus theme/ (passt zu hell und dunkel). */
+
+/* ---------- Grundgerüst eines Schritts ---------- */
+.step {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+.step-enter {
+  animation: step-in 220ms ease-out;
+}
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.step-overline {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ion-color-primary);
+}
+.step-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.step-lead {
+  margin: 0 0 20px;
+  line-height: 1.5;
+  color: var(--ion-text-color-step-200);
+}
+.muted { color: var(--ion-color-medium); }
+.small { font-size: 13px; }
+.notice {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(var(--ion-color-secondary-rgb), 0.18);
+  line-height: 1.5;
+}
+
+.notice-spaced { margin-top: 16px; }
+
+/* Erklärung "angenehm" */
+.comfort-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: -8px 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  background: rgba(var(--ion-color-primary-rgb), 0.08);
+  color: var(--ion-text-color-step-150);
+}
+.comfort-note ion-icon { flex: none; font-size: 20px; color: var(--ion-color-primary); margin-top: 1px; }
+
+/* Anleitung in Schritten (Stille) */
+.howto { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.howto li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.howto ion-icon { flex: none; font-size: 22px; color: var(--ion-color-secondary); }
+
+.is-disabled { opacity: 0.45; }
+
+/* ---------- Fortschritt (oben) ---------- */
+.wizard-progress-bar {
+  --min-height: 0;
+  --padding-top: 0;
+  --padding-bottom: 8px;
+}
+.wizard-progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  padding: 0 12px;
+}
+.wizard-progress-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--ion-color-medium);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.wizard-progress-item:disabled { cursor: default; }
+.wizard-progress-bar-segment {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(var(--ion-text-color-rgb), 0.14);
+  transition: background 200ms;
+}
+.wizard-progress-item.done .wizard-progress-bar-segment { background: rgba(var(--ion-color-primary-rgb), 0.55); }
+.wizard-progress-item.current .wizard-progress-bar-segment { background: var(--ion-color-primary); }
+.wizard-progress-item.current { color: var(--ion-color-primary); font-weight: 600; }
+.wizard-progress-item.done { color: var(--ion-text-color-step-300); }
+.wizard-progress-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Fußleiste (unten) ---------- */
+.wizard-footer {
+  --padding-start: 12px;
+  --padding-end: 12px;
+}
+.wizard-footer-buttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 640px;
+  margin: 0 auto;
+}
+.wizard-footer-buttons ion-button[shape='round'] {
+  min-width: 140px;
+}
+.wizard-footer-hint {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ion-color-medium);
+}
+
+/* ---------- Einführung ---------- */
+.step-hero { text-align: center; padding: 16px 0 8px; }
+.step-hero h1 { margin: 12px 0 8px; font-size: 26px; font-weight: 600; }
+.step-hero-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  font-size: 38px;
+  color: var(--ion-color-primary);
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+}
+.step-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ion-color-medium);
+}
+.phase-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.phase {
+  display: grid;
+  grid-template-columns: 28px 28px 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+}
+.phase p { margin: 2px 0 0; font-size: 14px; color: var(--ion-text-color-step-250); line-height: 1.4; }
+.phase-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ion-color-primary-contrast);
+  background: var(--ion-color-primary);
+}
+.phase-icon { font-size: 24px; color: var(--ion-color-secondary); margin-top: 1px; }
+
+/* ---------- Lautsprecher einrichten ---------- */
+.chain {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 16px;
+}
+.chain-part { display: flex; align-items: center; }
+.chain-arrow { font-size: 18px; color: var(--ion-color-medium); margin: 0 4px; }
+.chain-node {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 86px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+}
+.chain-node ion-icon { font-size: 24px; color: var(--ion-color-secondary); }
+.chain-label { font-size: 12px; color: var(--ion-text-color-step-300); }
+.chain-value { font-size: 14px; font-weight: 700; }
+.chain-node-low { border-color: rgba(var(--ion-color-primary-rgb), 0.5); }
+.chain-node-low ion-icon,
+.chain-node-low .chain-value { color: var(--ion-color-primary); }
+
+.checklist ion-item {
+  --border-radius: 14px;
+  --padding-start: 12px;
+  margin-bottom: 8px;
+  --background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: 14px;
+  transition: opacity 200ms;
+}
+.checklist ion-item.checked { opacity: 0.7; }
+.checklist ion-item.locked { opacity: 0.4; }
+.check-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ion-color-primary);
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+}
+.checklist h3 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+.checklist p { font-size: 14px; line-height: 1.4; }
+
+/* ---------- Frequenz-Leiste ---------- */
+.freq-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 10px;
+  scrollbar-width: none;
+}
+.freq-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  color: var(--ion-text-color-step-300);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.freq-chip:disabled { cursor: default; opacity: 0.5; }
+.freq-chip.done { color: var(--ion-color-primary); border-color: rgba(var(--ion-color-primary-rgb), 0.35); opacity: 1; }
+.freq-chip.current {
+  color: var(--ion-color-primary-contrast);
+  background: var(--ion-color-primary);
+  border-color: var(--ion-color-primary);
+  opacity: 1;
+}
+
+/* ---------- Regler-Schritt ---------- */
+.level-display {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 8px 0 18px;
+}
+.level-play {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 50%;
+  font-size: 32px;
+  color: var(--ion-color-primary-contrast);
+  background: var(--ion-color-primary);
+  box-shadow: 0 8px 24px rgba(var(--ion-color-primary-rgb), 0.35);
+  cursor: pointer;
+}
+.level-play ion-icon { position: relative; z-index: 1; }
+.level-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ion-color-primary);
+  opacity: 0;
+}
+.level-play.playing .level-ring { animation: ring 1.8s ease-out infinite; }
+.level-play.playing .level-ring.delay { animation-delay: 0.9s; }
+@keyframes ring {
+  from { transform: scale(1); opacity: 0.6; }
+  to { transform: scale(1.7); opacity: 0; }
+}
+.level-value { display: flex; align-items: baseline; gap: 4px; margin-top: 10px; }
+.level-number { font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.level-unit { font-size: 16px; color: var(--ion-color-medium); }
+.level-off { font-size: 36px; color: var(--ion-color-medium); }
+.range-end-label { font-size: 12px; color: var(--ion-color-medium); }
+.level-state { font-size: 13px; color: var(--ion-color-medium); }
+
+.level-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+}
+.level-range {
+  flex: 1;
+  --bar-height: 6px;
+  --bar-border-radius: 3px;
+  --knob-size: 28px;
+  padding: 0 4px;
+}
+.inaudible { margin-top: 16px; font-size: 14px; color: var(--ion-text-color-step-250); }
+
+/* ---------- Mikrofon ---------- */
+.mic-tips { display: grid; gap: 8px; margin-bottom: 16px; }
+.mic-tips div { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ion-text-color-step-250); }
+.mic-tips ion-icon { flex: none; font-size: 22px; color: var(--ion-color-secondary); }
+
+.mic-meter {
+  position: relative;
+  height: 40px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(var(--ion-text-color-rgb), 0.08);
+}
+.mic-meter-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--ion-color-secondary), var(--ion-color-primary));
+  transition: transform 80ms linear;
+}
+.mic-meter-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mic-actions { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+.mic-count { font-size: 13px; color: var(--ion-color-medium); font-variant-numeric: tabular-nums; }
+
+.mic-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mic-table th,
+.mic-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--surface-border); }
+.mic-table th[scope='row'] { text-align: left; font-weight: 600; }
+.mic-table thead th { font-size: 12px; font-weight: 600; color: var(--ion-color-medium); }
+.mic-table tr.active { background: rgba(var(--ion-color-primary-rgb), 0.08); }
+.mic-table ion-spinner { width: 20px; height: 20px; color: var(--ion-color-primary); }
+.mic-value { display: block; min-height: 20px; font-weight: 600; }
+.mic-play { display: block; font-size: 11px; color: var(--ion-color-medium); }
+
+/* ---------- Ergebnis ---------- */
+.card-header-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
+.eq-chart { width: 100%; height: auto; display: block; }
+.eq-grid { stroke: rgba(var(--ion-text-color-rgb), 0.1); stroke-width: 1; }
+.eq-axis { fill: var(--ion-color-medium); font-size: 10px; }
+.eq-line { fill: none; stroke: var(--ion-color-primary); stroke-width: 2.5; stroke-linecap: round; }
+.eq-point { fill: var(--ion-color-primary); stroke: var(--ion-background-color); stroke-width: 2; }
+
+.range-row {
+  display: grid;
+  grid-template-columns: 70px 1fr 46px;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.range-label { font-weight: 600; color: var(--ion-text-color); }
+.range-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(var(--ion-text-color-rgb), 0.08);
+}
+.range-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--ion-color-secondary), var(--ion-color-primary));
+}
+.range-note { position: absolute; left: 8px; top: -3px; font-size: 11px; color: var(--ion-color-medium); }
+.range-expander { grid-column: 2 / 4; font-size: 13px; color: var(--ion-text-color-step-250); }
+.range-span { text-align: right; color: var(--ion-color-medium); font-variant-numeric: tabular-nums; }
