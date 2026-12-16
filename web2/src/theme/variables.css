@@ -1,0 +1,208 @@
+/* =====================================================================================
+   FARBEN der App: hell und dunkel. Thema: Beige + Rosé.
+   Ionic-Farbnamen: primary = Rosé (Hauptfarbe: Knöpfe, Regler, aktiver Tab),
+                    secondary = Beige/Sand, tertiary = Mauve (Mischung aus beiden).
+   Zu jeder Farbe gehören: -rgb (dieselbe Farbe als Zahlen, für Transparenz),
+   -contrast (Schriftfarbe darauf), -shade (12 % dunkler, gedrückt), -tint (10 % heller).
+   Kontraste nachgerechnet (WCAG, mind. 4,5:1 für Text ist das Ziel).
+   Verläufe und Körnung: surfaces.css.
+   Dunkel = Klasse "dark" am <html>. Gesetzt von theme/theme.ts (Umschalter im Seitenmenü:
+   Automatisch = wie Handy/Windows, Hell, Dunkel).
+   ===================================================================================== */
+
+/* ---------- HELL ---------- */
+:root {
+  --ion-color-primary: #9c4d5c;  /* Rosé, Kontrast Schrift 5.8:1 */
+  --ion-color-primary-rgb: 156, 77, 92;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #894451;
+  --ion-color-primary-tint: #a65f6c;
+
+  --ion-color-secondary: #b08a62;  /* Sand, Kontrast Schrift 5.0:1 */
+  --ion-color-secondary-rgb: 176, 138, 98;
+  --ion-color-secondary-contrast: #2b211c;
+  --ion-color-secondary-contrast-rgb: 43, 33, 28;
+  --ion-color-secondary-shade: #9b7956;
+  --ion-color-secondary-tint: #b89672;
+
+  --ion-color-tertiary: #8a6b7d;  /* Mauve, Kontrast Schrift 4.7:1 */
+  --ion-color-tertiary-rgb: 138, 107, 125;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #795e6e;
+  --ion-color-tertiary-tint: #967a8a;
+
+  --ion-color-success: #467d5b;  /* Salbei, Kontrast Schrift 4.8:1 */
+  --ion-color-success-rgb: 70, 125, 91;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #3e6e50;
+  --ion-color-success-tint: #588a6b;
+
+  --ion-color-warning: #d29a3a;  /* Honig, Kontrast Schrift 6.3:1 */
+  --ion-color-warning-rgb: 210, 154, 58;
+  --ion-color-warning-contrast: #2b211c;
+  --ion-color-warning-contrast-rgb: 43, 33, 28;
+  --ion-color-warning-shade: #b98833;
+  --ion-color-warning-tint: #d6a44e;
+
+  --ion-color-danger: #b8424e;  /* Ziegelrot, Kontrast Schrift 5.3:1 */
+  --ion-color-danger-rgb: 184, 66, 78;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #a23a45;
+  --ion-color-danger-tint: #bf5560;
+
+  --ion-color-light: #f6ede6;
+  --ion-color-light-rgb: 246, 237, 230;
+  --ion-color-light-contrast: #3b2f2c;
+  --ion-color-light-contrast-rgb: 59, 47, 44;
+  --ion-color-light-shade: #d8d1ca;
+  --ion-color-light-tint: #f7efe8;
+
+  --ion-color-medium: #7c6d67;  /* Nebentext, Kontrast auf Hintergrund 4.1:1 */
+  --ion-color-medium-rgb: 124, 109, 103;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #6d605b;
+  --ion-color-medium-tint: #897c76;
+
+  --ion-color-dark: #3b2f2c;
+  --ion-color-dark-rgb: 59, 47, 44;
+  --ion-color-dark-contrast: #ffffff;
+  --ion-color-dark-contrast-rgb: 255, 255, 255;
+  --ion-color-dark-shade: #342927;
+  --ion-color-dark-tint: #4f4441;
+
+  /* Grundfarben: Schrift und (einfarbiger) Hintergrund.
+     Der sichtbare Hintergrund ist ein Verlauf (surfaces.css); diese Farbe ist sein Mittelwert,
+     Ionic leitet daraus Rahmen, Trennlinien usw. ab. Schrift auf Hintergrund: 10.8:1 */
+  --ion-background-color: #f5e8e1;
+  --ion-background-color-rgb: 245, 232, 225;
+  --ion-text-color: #3b2f2c;
+  --ion-text-color-rgb: 59, 47, 44;
+
+  /* eingebaute Browser-Teile (Scrollbalken, Eingabefelder) hell zeichnen */
+  color-scheme: light;
+}
+
+/* ---------- DUNKEL (Klasse "dark" am <html>, siehe theme/theme.ts) ---------- */
+:root.dark {
+  --ion-color-primary: #e3a1ac;  /* Rosé hell, Kontrast Schrift 8.2:1 */
+  --ion-color-primary-rgb: 227, 161, 172;
+  --ion-color-primary-contrast: #2a1519;
+  --ion-color-primary-contrast-rgb: 42, 21, 25;
+  --ion-color-primary-shade: #c88e97;
+  --ion-color-primary-tint: #e6aab4;
+
+  --ion-color-secondary: #d8be9e;  /* Sand hell, Kontrast Schrift 9.0:1 */
+  --ion-color-secondary-rgb: 216, 190, 158;
+  --ion-color-secondary-contrast: #2a2015;
+  --ion-color-secondary-contrast-rgb: 42, 32, 21;
+  --ion-color-secondary-shade: #bea78b;
+  --ion-color-secondary-tint: #dcc4a8;
+
+  --ion-color-tertiary: #c4a3b6;
+  --ion-color-tertiary-rgb: 196, 163, 182;
+  --ion-color-tertiary-contrast: #2a1a24;
+  --ion-color-tertiary-contrast-rgb: 42, 26, 36;
+  --ion-color-tertiary-shade: #ac8fa0;
+  --ion-color-tertiary-tint: #caacbd;
+
+  --ion-color-success: #86c69c;
+  --ion-color-success-rgb: 134, 198, 156;
+  --ion-color-success-contrast: #13261a;
+  --ion-color-success-contrast-rgb: 19, 38, 26;
+  --ion-color-success-shade: #76ae89;
+  --ion-color-success-tint: #92cca6;
+
+  --ion-color-warning: #efc072;
+  --ion-color-warning-rgb: 239, 192, 114;
+  --ion-color-warning-contrast: #2b211c;
+  --ion-color-warning-contrast-rgb: 43, 33, 28;
+  --ion-color-warning-shade: #d2a964;
+  --ion-color-warning-tint: #f1c680;
+
+  --ion-color-danger: #f08a93;
+  --ion-color-danger-rgb: 240, 138, 147;
+  --ion-color-danger-contrast: #2a1215;
+  --ion-color-danger-contrast-rgb: 42, 18, 21;
+  --ion-color-danger-shade: #d37981;
+  --ion-color-danger-tint: #f2969e;
+
+  --ion-color-light: #2e2427;
+  --ion-color-light-rgb: 46, 36, 39;
+  --ion-color-light-contrast: #f2e8e1;
+  --ion-color-light-contrast-rgb: 242, 232, 225;
+  --ion-color-light-shade: #282022;
+  --ion-color-light-tint: #433a3d;
+
+  --ion-color-medium: #a3958f;
+  --ion-color-medium-rgb: 163, 149, 143;
+  --ion-color-medium-contrast: #1f1719;
+  --ion-color-medium-contrast-rgb: 31, 23, 25;
+  --ion-color-medium-shade: #8f837e;
+  --ion-color-medium-tint: #aca09a;
+
+  --ion-color-dark: #f2e8e1;
+  --ion-color-dark-rgb: 242, 232, 225;
+  --ion-color-dark-contrast: #1f1719;
+  --ion-color-dark-contrast-rgb: 31, 23, 25;
+  --ion-color-dark-shade: #d5ccc6;
+  --ion-color-dark-tint: #f3eae4;
+
+  /* Schrift auf Hintergrund: 14.0:1 */
+  --ion-background-color: #231b1b;
+  --ion-background-color-rgb: 35, 27, 27;
+  --ion-text-color: #f2e8e1;
+  --ion-text-color-rgb: 242, 232, 225;
+
+  color-scheme: dark;
+}
+
+
+/* ---------- ABSTUFUNGEN (für hell und dunkel gleich) ----------
+   Ionic braucht Zwischentöne zwischen Hintergrund und Schrift (Rahmen, Nebentext, Regler-Schiene).
+   background-step-N = Hintergrund mit N/10 % Schrift gemischt, text-step-N umgekehrt.
+   Werden automatisch aus den Grundfarben oben berechnet → nie von Hand ändern. */
+:root {
+  --ion-background-color-step-50: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 5%);
+  --ion-background-color-step-100: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 10%);
+  --ion-background-color-step-150: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 15%);
+  --ion-background-color-step-200: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 20%);
+  --ion-background-color-step-250: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 25%);
+  --ion-background-color-step-300: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 30%);
+  --ion-background-color-step-350: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 35%);
+  --ion-background-color-step-400: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 40%);
+  --ion-background-color-step-450: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 45%);
+  --ion-background-color-step-500: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 50%);
+  --ion-background-color-step-550: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 55%);
+  --ion-background-color-step-600: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 60%);
+  --ion-background-color-step-650: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 65%);
+  --ion-background-color-step-700: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 70%);
+  --ion-background-color-step-750: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 75%);
+  --ion-background-color-step-800: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 80%);
+  --ion-background-color-step-850: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 85%);
+  --ion-background-color-step-900: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 90%);
+  --ion-background-color-step-950: color-mix(in srgb, var(--ion-background-color), var(--ion-text-color) 95%);
+  --ion-text-color-step-50: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 5%);
+  --ion-text-color-step-100: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 10%);
+  --ion-text-color-step-150: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 15%);
+  --ion-text-color-step-200: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 20%);
+  --ion-text-color-step-250: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 25%);
+  --ion-text-color-step-300: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 30%);
+  --ion-text-color-step-350: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 35%);
+  --ion-text-color-step-400: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 40%);
+  --ion-text-color-step-450: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 45%);
+  --ion-text-color-step-500: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 50%);
+  --ion-text-color-step-550: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 55%);
+  --ion-text-color-step-600: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 60%);
+  --ion-text-color-step-650: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 65%);
+  --ion-text-color-step-700: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 70%);
+  --ion-text-color-step-750: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 75%);
+  --ion-text-color-step-800: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 80%);
+  --ion-text-color-step-850: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 85%);
+  --ion-text-color-step-900: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 90%);
+  --ion-text-color-step-950: color-mix(in srgb, var(--ion-text-color), var(--ion-background-color) 95%);
+}

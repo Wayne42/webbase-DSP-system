@@ -1,0 +1,125 @@
+/* =====================================================================================
+   FLÄCHEN: Verläufe (Beige ↔ Rosé) mit feiner Körnung, für hell und dunkel.
+   Farben einzelner Elemente (Knöpfe usw.): variables.css.
+
+   Aufbau jeder Fläche:  Körnung (oben)  +  Verlauf (darunter)
+   KÖRNUNG: kleines SVG-Bild mit Zufallsrauschen, wird gekachelt.
+     Dateien: theme/noise/noise-light.svg und noise-dark.svg (Stärke und Feinheit dort einstellen).
+   Nur auf Flächen mit Verlauf (Hintergrund, Leisten, Menü), nicht auf Text oder Knöpfen.
+   ===================================================================================== */
+
+:root {
+  /* Körnung hell: dunkles Korn */
+  --noise: url("./noise/noise-light.svg");
+
+  /* Hintergrund: Creme oben links → Beige → Rosé unten rechts, mit hellem Schein oben links */
+  --gradient-page:
+    radial-gradient(120% 70% at 0% 0%, rgba(255, 250, 244, 0.9) 0%, rgba(255, 250, 244, 0) 60%),
+    linear-gradient(160deg, #f3e5d6 0%, #f2dcd5 55%, #eecfd3 100%);
+  /* obere Leiste: Rosé → Beige */
+  --gradient-toolbar: linear-gradient(110deg, #e9c1c4 0%, #ebd5c2 100%);
+  /* untere Leiste: Beige → Rosé (gegenläufig zur oberen) */
+  --gradient-tabbar: linear-gradient(110deg, #efdfd0 0%, #efd3d4 100%);
+  /* Seitenmenü: senkrecht Beige → Rosé */
+  --gradient-menu: linear-gradient(180deg, #f4e6d8 0%, #efd4d6 100%);
+
+  /* Karten: halbdurchsichtig, Verlauf scheint durch ("Milchglas") */
+  --surface-card: rgba(255, 251, 247, 0.62);
+  --surface-border: rgba(var(--ion-text-color-rgb), 0.08);
+  --surface-shadow: 0 6px 24px rgba(120, 70, 70, 0.10);
+
+  /* Farbe der Android-Statusleiste (wird von theme/theme.ts gesetzt) = Anfang der oberen Leiste */
+  --statusbar-color: #e9c1c4;
+}
+
+:root.dark {
+  /* Körnung dunkel: helles Korn, etwas schwächer */
+  --noise: url("./noise/noise-dark.svg");
+
+  /* Hintergrund: Mokka → Pflaume, mit rosé Schein oben links */
+  --gradient-page:
+    radial-gradient(120% 70% at 0% 0%, rgba(150, 80, 95, 0.28) 0%, rgba(150, 80, 95, 0) 60%),
+    linear-gradient(160deg, #261d19 0%, #241a1c 55%, #2b1b21 100%);
+  --gradient-toolbar: linear-gradient(110deg, #4a2c34 0%, #493a2d 100%);
+  --gradient-tabbar: linear-gradient(110deg, #33281f 0%, #362227 100%);
+  --gradient-menu: linear-gradient(180deg, #2c221c 0%, #2e1e24 100%);
+
+  --surface-card: rgba(255, 238, 232, 0.05);
+  --surface-border: rgba(255, 238, 232, 0.09);
+  --surface-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+
+  --statusbar-color: #4a2c34;
+}
+
+
+/* ---------- Zuweisung an die Ionic-Bausteine ---------- */
+
+/* Seiteninhalt */
+ion-content {
+  --background: var(--noise), var(--gradient-page);
+}
+
+/* obere Leiste */
+ion-toolbar {
+  --background: var(--noise), var(--gradient-toolbar);
+  --color: var(--ion-text-color);
+  --border-color: var(--surface-border);
+}
+
+/* untere Leiste */
+ion-tab-bar {
+  --background: var(--noise), var(--gradient-tabbar);
+  --color: var(--ion-color-medium);
+  --color-selected: var(--ion-color-primary);
+  border-top: 1px solid var(--surface-border);
+}
+/* --background wird vererbt: ohne diese Zeile malt jeder Tab-Knopf den Verlauf noch einmal (Flecken) */
+ion-tab-button {
+  --background: transparent;
+}
+
+/* Seitenmenü */
+ion-menu ion-content {
+  --background: var(--noise), var(--gradient-menu);
+}
+
+/* Einträge im Seitenmenü: abgerundet, aktiver Eintrag rosé hinterlegt */
+.menu-entry {
+  --border-radius: 12px;
+  margin: 2px 10px;
+}
+.menu-entry-active {
+  --background: rgba(var(--ion-color-primary-rgb), 0.14);
+  --color: var(--ion-color-primary);
+  font-weight: 600;
+}
+.menu-entry-active ion-icon {
+  color: var(--ion-color-primary);
+}
+
+/* Hell/Dunkel-Umschalter im Seitenmenü */
+.theme-switch {
+  margin: 4px 12px 16px;
+  width: auto;
+}
+
+/* Karten: Milchglas über dem Verlauf */
+ion-card {
+  --background: var(--surface-card);
+  --color: var(--ion-text-color);
+  border: 1px solid var(--surface-border);
+  border-radius: 18px;
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Listen und Einträge durchsichtig, damit der Untergrund (Karte, Verlauf) sichtbar bleibt */
+ion-list,
+ion-list-header {
+  --background: transparent;
+  background: transparent;
+}
+:root {
+  --ion-item-background: transparent;
+}

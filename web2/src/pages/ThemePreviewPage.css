@@ -1,0 +1,19 @@
+/* nur für die Farbvorschau */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.swatch {
+  border-radius: 12px;
+  padding: 18px 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0;
+}
