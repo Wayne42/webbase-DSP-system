@@ -11,6 +11,7 @@ npm install       # einmalig: Pakete laden
 npm run dev       # Entwicklungsserver, http://localhost:5173
 npm run build     # Typprüfung + fertige Dateien nach dist/
 npm run preview   # dist/ lokal ansehen
+npm test          # Tests (Bluetooth-Protokoll, Befehls-Warteschlange)
 ```
 
 ## Aufbau
@@ -27,4 +28,10 @@ src/theme/surfaces.css       Verläufe, Körnung, Karten (Milchglas)
 src/theme/noise/             Körnungsbilder (SVG), Stärke dort einstellbar
 src/theme/theme.ts           Hell/Dunkel: Klasse "dark" am <html>, Wahl im Browser gespeichert
 src/pages/ThemePreviewPage   Farbvorschau (Seitenmenü → Weiteres)
+src/config.ts                feste Werte (Bluetooth-UUIDs, Zeiten, Grenzen)
+src/services/store.ts        kleiner Zustandsspeicher außerhalb von React (useStore)
+src/services/ble/            Bluetooth: index (ble, useBleStatus, useMeter), transport (Verbinden),
+                             command-queue (Tempo: max. 3 unterwegs, neuester Wert gewinnt),
+                             protocol (Stücke, JSON, Messwerte), speed-test, *.test.ts
+src/components/ConnectionButton  Bluetooth-Knopf oben rechts
 ```

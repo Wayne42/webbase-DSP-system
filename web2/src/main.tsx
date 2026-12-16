@@ -4,6 +4,7 @@ import { setupIonicReact } from '@ionic/react';
 
 import App from './App';
 import { initTheme } from './theme/theme';
+import { ble } from './services/ble';
 
 // Ionic-Grundstil (Pflicht)
 import '@ionic/react/css/core.css';
@@ -30,3 +31,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Früher gewähltes Gerät still wieder verbinden (ohne Auswahl-Dialog, wenn der Browser das erlaubt)
+void ble.restore();

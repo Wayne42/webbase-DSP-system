@@ -1,0 +1,27 @@
+// Feste Werte der App. Was hier steht, muss teils zur Firmware passen (markiert mit [Firmware]).
+
+export const BLE = {
+  /** [Firmware] BLE_DEVICE_NAME in firmware/include/BleHandler.h */
+  deviceName: 'DSP-Hoergeraet',
+  /** [Firmware] UUIDs in firmware/include/BleHandler.h */
+  service: 'a8c1e000-7d4e-4b3a-9f2a-5c6e8d1b2f30',
+  command: 'a8c1e001-7d4e-4b3a-9f2a-5c6e8d1b2f30',
+  response: 'a8c1e002-7d4e-4b3a-9f2a-5c6e8d1b2f30',
+  meter: 'a8c1e003-7d4e-4b3a-9f2a-5c6e8d1b2f30',
+
+  /** [Firmware] MAX_COMMAND_LENGTH: längster Befehl in Bytes */
+  maxCommandBytes: 512,
+  /** Höchstens so viele Befehle gleichzeitig unterwegs. [Firmware] COMMAND_QUEUE_LENGTH = 4,
+   *  eine Stelle Reserve; mehr würde die Warteschlange im ESP32 überlaufen lassen (Befehl verworfen). */
+  maxInFlight: 3,
+  /** Wartezeit auf die Antwort, gemessen ab dem erfolgreichen Schreiben */
+  responseTimeoutMs: 6000,
+  /** Schlägt das Schreiben fehl (z. B. während der PIN-Abfrage), einmal nach dieser Pause wiederholen */
+  writeRetryMs: 1500,
+  /** Aufbau der Verbindung abbrechen nach */
+  connectTimeoutMs: 10000,
+  /** Pausen zwischen Wiederverbindungs-Versuchen nach einer Trennung (danach immer die letzte) */
+  reconnectDelaysMs: [300, 1000, 2000, 5000],
+  /** nach so vielen erfolglosen Versuchen aufgeben (dann wieder per Knopf) */
+  reconnectMaxAttempts: 30,
+} as const;

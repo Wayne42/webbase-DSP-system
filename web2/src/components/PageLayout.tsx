@@ -1,5 +1,5 @@
-// Gemeinsamer Rahmen für jeden Bildschirm: obere Leiste (Menü-Knopf, Titel, rechts Platz
-// für Aktionen wie die Bluetooth-Anzeige) und scrollbarer Inhalt.
+// Gemeinsamer Rahmen für jeden Bildschirm: obere Leiste (Menü-Knopf, Titel, rechts eigene Aktionen
+// und immer der Bluetooth-Knopf) und scrollbarer Inhalt.
 import type { ReactNode } from 'react';
 import {
   IonButtons,
@@ -10,6 +10,8 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
+
+import ConnectionButton from './ConnectionButton';
 
 interface Props {
   title: string;
@@ -27,7 +29,10 @@ export default function PageLayout({ title, actions, children }: Props) {
             <IonMenuButton />
           </IonButtons>
           <IonTitle>{title}</IonTitle>
-          {actions && <IonButtons slot="end">{actions}</IonButtons>}
+          <IonButtons slot="end">
+            {actions}
+            <ConnectionButton />
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">{children}</IonContent>
