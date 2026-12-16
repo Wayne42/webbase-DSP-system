@@ -19,6 +19,8 @@ import '@ionic/react/css/display.css';
 import './theme/variables.css';
 // Verläufe und Körnung
 import './theme/surfaces.css';
+// wiederverwendbare Bedienelemente (Regler, Kacheln, Hinweise)
+import './components/controls.css';
 
 // mode 'md': überall Android-Optik (Material Design), auch am PC.
 setupIonicReact({ mode: 'md' });

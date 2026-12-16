@@ -26,6 +26,14 @@ export const BLE = {
   reconnectMaxAttempts: 30,
 } as const;
 
+/** Bildschirm "Einfach". Bereiche sind PLATZHALTER, bis die ESP32-Befehle feststehen. */
+export const SIMPLE = {
+  /** Verstärkung für leise Geräusche in dB */
+  gainSoft: { min: 0, max: 30, step: 1, start: 10 },
+  /** Verstärkung für laute Geräusche in dB */
+  gainLoud: { min: 0, max: 20, step: 1, start: 3 },
+} as const;
+
 export const CALIBRATION = {
   /** Reihenfolge der Töne im Test: Mitte zuerst (am leichtesten zu hören), dann hoch, dann tief. */
   frequencies: [1000, 2000, 4000, 6000, 8000, 500, 250],

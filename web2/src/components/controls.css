@@ -1,0 +1,92 @@
+/* Wiederverwendbare Bedienelemente: SettingSlider, ToggleTile, Hinweisbanner.
+   Farben nur über Variablen aus theme/ (hell + dunkel). */
+
+.is-disabled { opacity: 0.45; }
+
+/* ---------- Einstell-Regler ---------- */
+.setting-slider + .setting-slider {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-border);
+}
+.setting-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.setting-slider-title { font-size: 16px; font-weight: 600; color: var(--ion-text-color); }
+.setting-slider-desc { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--ion-text-color-step-300); }
+.setting-slider-value {
+  flex: none;
+  min-width: 64px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ion-color-primary);
+  background: rgba(var(--ion-color-primary-rgb), 0.1);
+}
+.setting-slider-control { display: flex; align-items: center; margin-top: 4px; }
+.setting-slider-control ion-range {
+  flex: 1;
+  --bar-height: 6px;
+  --bar-border-radius: 3px;
+  --knob-size: 26px;
+  padding: 0 2px;
+}
+.setting-slider-end { display: inline-flex; font-size: 12px; color: var(--ion-color-medium); }
+.setting-slider-end ion-icon { font-size: 18px; }
+
+/* ---------- Umschalt-Kachel ---------- */
+.toggle-tile {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  box-shadow: var(--surface-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--ion-text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 180ms, border-color 180ms;
+}
+.toggle-tile-icon { font-size: 28px; color: var(--ion-color-medium); margin-bottom: 4px; transition: color 180ms; }
+.toggle-tile-title { font-size: 16px; font-weight: 600; }
+.toggle-tile-state { font-size: 13px; color: var(--ion-color-medium); }
+.toggle-tile.active {
+  background: rgba(var(--tile-rgb), 0.16);
+  border-color: rgba(var(--tile-rgb), 0.55);
+}
+.toggle-tile.active .toggle-tile-icon { color: var(--tile-color); }
+/* Text: Kachelfarbe mit Schriftfarbe gemischt → auch Gelb auf hellem Grund gut lesbar */
+.toggle-tile.active .toggle-tile-state {
+  color: color-mix(in srgb, var(--tile-color) 65%, var(--ion-text-color));
+  font-weight: 600;
+}
+
+/* ---------- Hinweisbanner ---------- */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.banner > ion-icon { flex: none; font-size: 20px; }
+.banner > span { flex: 1; }
+.banner-info { background: rgba(var(--ion-color-tertiary-rgb), 0.14); }
+.banner-info > ion-icon { color: var(--ion-color-tertiary); }
+.banner-warning { background: rgba(var(--ion-color-warning-rgb), 0.2); }
+.banner-warning > ion-icon { color: var(--ion-color-warning-shade); }
