@@ -48,10 +48,16 @@ export const ADVANCED = {
     expMaxAttDb: 40,
   },
   /**
-   * Bänder des Kompressors/Expanders: Mittenfrequenzen in Hz, wie Hörtest und Diagnose.
-   * GEPLANT: 7 Bänder (die Firmware hat derzeit noch 4 Bänder mit Trennung 700 / 1500 / 3500 Hz).
+   * Bänder des Kompressors/Expanders: 4 Bänder, Trennfrequenzen 700 / 1500 / 3500 Hz (fest in SigmaStudio,
+   * Block "Multiband RMS Compressor"). Die feine Anpassung je Frequenz macht der EQ.
+   *   short = Text auf dem Auswahlknopf, range = Frequenzbereich, tests = Hörtest-/Diagnose-Frequenzen in diesem Band
    */
-  compBands: [250, 500, 1000, 2000, 4000, 6000, 8000],
+  compBands: [
+    { short: 'bis 700', range: 'unter 700 Hz', tests: [250, 500] },
+    { short: '0,7–1,5k', range: '700 Hz – 1,5 kHz', tests: [1000] },
+    { short: '1,5–3,5k', range: '1,5 – 3,5 kHz', tests: [2000] },
+    { short: 'ab 3,5k', range: 'über 3,5 kHz', tests: [4000, 6000, 8000] },
+  ],
   /** Filter: Regler-Bereich; im Eingabefeld ist mehr möglich (input) [Firmware: Grenzen in Api.cpp] */
   filter: {
     count: 8,

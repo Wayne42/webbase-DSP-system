@@ -1,13 +1,13 @@
 // Kennlinien der Kompressor-Bänder: Ausgang über Eingang (dBFS).
 // Gestrichelt = keine Veränderung (Ausgang = Eingang). Linien unter der gestrichelten = leiser.
-// 7 Bänder: das gewählte Band in der Hauptfarbe, die anderen dezent grau (7 Farben wären unlesbar).
+// Das gewählte Band in der Hauptfarbe, die anderen dezent grau (so bleibt das gewählte gut lesbar).
 // Fahren/Tippen über das Diagramm: Fadenkreuz + Werte aller Bänder bei diesem Eingangspegel.
 import { useState, type PointerEvent } from 'react';
 
 import { ADVANCED } from '../../config';
 import { curvePoints, gainDb } from '../../settings/compressor';
 import type { CompBand } from '../../settings/dsp-store';
-import { hz, num } from './format';
+import { num } from './format';
 
 interface Props {
   bands: CompBand[];
@@ -52,7 +52,7 @@ export default function CompressorChart({ bands, compOn, expOn, selected }: Prop
       <ul className="chart-legend" aria-label="Legende">
         <li className="selected">
           <span className="legend-swatch" style={{ background: 'var(--ion-color-primary)' }} />
-          gewähltes Band ({hz(ADVANCED.compBands[selected])})
+          gewähltes Band ({ADVANCED.compBands[selected].range})
         </li>
         <li>
           <span className="legend-swatch other" />
@@ -95,7 +95,7 @@ export default function CompressorChart({ bands, compOn, expOn, selected }: Prop
         {bands.map((b, i) => (i === selected ? null : <path key={i} d={path(b, compOn, expOn)} className="chart-line other" />))}
         <path d={path(sel, compOn, expOn)} className="chart-line selected" />
         <text className="chart-end-label" x={W - PAD.right + 4} y={endY + 3}>
-          {hz(ADVANCED.compBands[selected])}
+          B{selected + 1}
         </text>
 
         {hoverX !== null && (
@@ -113,7 +113,7 @@ export default function CompressorChart({ bands, compOn, expOn, selected }: Prop
             const g = gainDb(b, hoverX, compOn, expOn);
             return (
               <div key={i} className={`chart-tooltip-row ${i === selected ? 'selected' : ''}`}>
-                <span>{hz(ADVANCED.compBands[i])}</span>
+                <span>Band {i + 1}</span>
                 <span>{num(hoverX + g)} dBFS</span>
                 <span className="muted">{g === 0 ? '±0' : `${num(g, 1)} dB`}</span>
               </div>

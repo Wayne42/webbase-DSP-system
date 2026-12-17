@@ -42,7 +42,7 @@ src/pages/SimplePage         Bildschirm "Einfach"
 src/settings/dsp-store.ts    alle DSP-Einstellungen (Gains, Kompressor, Filter, Limiter, Ton aus; PLATZHALTER: nur im Browser)
 src/settings/compressor.ts   Kennlinien-Formel (gleich wie Firmware writeCompressor → synchron halten!)
 src/settings/eq.ts           Frequenzgang der EQ-Filter (gleiche Biquad-Formel wie Firmware → synchron halten!)
-src/components/advanced/     Bausteine für "Erweitert": Kennlinien (7 Bänder), EQ-Graph, Filter-Zeile, Zahlenformat
+src/components/advanced/     Bausteine für "Erweitert": Kennlinien (4 Bänder), EQ-Graph, Filter-Zeile, Zahlenformat
 src/pages/AdvancedPage       Bildschirm "Erweitert": Eingang → Dynamik → Equalizer → Ausgang; System-Aktionen im schwebenden Knopf
 src/components/PillGroup     kompakte Auswahl (L/R, Einheit, Band), wiederverwendbar
 src/diagnosis/store.ts       Zustand "Diagnose": Live an/aus, Anhalten, Kanal, Einheit, Umgehen (nicht gespeichert), Testsignale

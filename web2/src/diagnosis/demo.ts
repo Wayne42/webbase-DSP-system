@@ -8,7 +8,7 @@
 // ===========================================================================================
 import { useEffect, useState } from 'react';
 
-import { DIAGNOSIS } from '../config';
+import { ADVANCED, DIAGNOSIS } from '../config';
 import { gainDb } from '../settings/compressor';
 import { dspSettings } from '../settings/dsp-store';
 import { totalDb } from '../settings/eq';
@@ -54,7 +54,9 @@ function measure(): Levels {
 
       let post = pre;
       if (!original) {
-        const band = dsp.comp.bands[Math.min(i, dsp.comp.bands.length - 1)];
+        // Kompressor-Band, zu dem diese Diagnose-Frequenz gehört
+        const bandIndex = Math.max(0, ADVANCED.compBands.findIndex((b) => (b.tests as readonly number[]).includes(fb)));
+        const band = dsp.comp.bands[bandIndex];
         const x = pre + dsp.preGainDb;
         const comp = gainDb(band, x, dsp.comp.compEnabled && !d.bypass.comp, dsp.comp.expEnabled && !d.bypass.exp);
         const eq = d.bypass.eq ? 0 : totalDb(dsp.filters, fb);

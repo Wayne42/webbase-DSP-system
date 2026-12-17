@@ -1,5 +1,5 @@
 // Bildschirm "Erweiterte Einstellungen": alle Einstellungen des DSP, in der Reihenfolge der Signalkette.
-//   Eingang (Pre Gain) → Dynamik (Kompressor/Expander, 7 Bänder) → Equalizer (8 Filter) → Ausgang (Post Gain, Limiter, Ton aus)
+//   Eingang (Pre Gain) → Dynamik (Kompressor/Expander, 4 Bänder) → Equalizer (8 Filter) → Ausgang (Post Gain, Limiter, Ton aus)
 //   Schwebender Knopf unten rechts: Ton aus, Original hören (Schalter) + Alle senden, Zurücksetzen
 // Oben eine Sprungleiste zu den Abschnitten. Diagnose (Pegel, Testsignale, Umgehen zum Vergleich) kommt auf den eigenen Bildschirm.
 // Werte: settings/dsp-store.ts (PLATZHALTER: vorerst nur im Browser, noch keine Befehle an den ESP32).
@@ -178,7 +178,7 @@ export default function AdvancedPage() {
           <IonCard>
             <IonCardHeader>
               <IonCardTitle>Kompressor & Expander</IonCardTitle>
-              <IonCardSubtitle>7 Bänder (wie Hörtest), L und R gleich. Nimmt nur Lautstärke weg – anheben macht der Equalizer.</IonCardSubtitle>
+              <IonCardSubtitle>4 Bänder, L und R gleich. Nimmt nur Lautstärke weg – anheben macht der Equalizer.</IonCardSubtitle>
             </IonCardHeader>
             <IonCardContent>
               <div className="adv-switches">
@@ -198,15 +198,15 @@ export default function AdvancedPage() {
                 </div>
               </div>
 
-              {/* Bandwahl: 7 Bänder nach Mittenfrequenz (in Hz, "k" = kHz) */}
+              {/* Bandwahl: 4 Bänder nach Frequenzbereich ("k" = kHz) */}
               <PillGroup
                 label="Band wählen"
                 value={String(band)}
                 onChange={(v) => setBand(Number(v))}
-                options={ADVANCED.compBands.map((f, i) => ({ value: String(i), label: f >= 1000 ? `${f / 1000}k` : String(f) }))}
+                options={ADVANCED.compBands.map((b, i) => ({ value: String(i), label: b.short }))}
               />
               <p className="band-range muted">
-                Band {band + 1} von {ADVANCED.compBands.length} · um {hz(ADVANCED.compBands[band])}
+                Band {band + 1}: {ADVANCED.compBands[band].range} · Hörtest {ADVANCED.compBands[band].tests.map(hz).join(", ")}
               </p>
 
               <SettingSlider
@@ -254,7 +254,7 @@ export default function AdvancedPage() {
                   size="small"
                   onClick={() => {
                     copyCompBandToAll(band);
-                    void showToast({ message: `Werte von ${hz(ADVANCED.compBands[band])} auf alle Bänder übernommen`, duration: 1800, position: 'bottom' });
+                    void showToast({ message: `Werte von Band ${band + 1} auf alle Bänder übernommen`, duration: 1800, position: 'bottom' });
                   }}
                 >
                   <IonIcon slot="start" icon={copyOutline} />

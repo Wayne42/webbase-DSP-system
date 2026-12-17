@@ -6,7 +6,7 @@
 //             (20 → 200 Hz ist so weit wie 2 → 20 kHz). −/+ multipliziert dann mit stepFactor.
 //   editable  Tippen auf den Wert öffnet ein Eingabefeld für genaue Zahlen (Komma oder Punkt);
 //             dort sind auch Werte außerhalb des Reglers erlaubt (inputMin … inputMax).
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { IonButton, IonIcon, IonRange } from '@ionic/react';
 import { add, remove } from 'ionicons/icons';
 
@@ -48,11 +48,22 @@ export default function SettingSlider(props: Props) {
   const round = props.round ?? ((v: number) => Math.round(v / step) * step);
   const [editing, setEditing] = useState<string | null>(null);
 
-  const commit = (v: number, lo = min, hi = max) => onChange(round(Math.max(lo, Math.min(hi, v))));
+  // Immer den AKTUELLEN Wert und Empfänger verwenden. Grund: IonRange meldet auch dann "ionInput", wenn sich nur
+  // der angezeigte Wert ändert (z. B. Bandwechsel). Diese Meldung kam sonst beim alten Empfänger an und hat
+  // ein anderes Band überschrieben.
+  const latest = useRef({ value, onChange });
+  latest.current = { value, onChange };
+
+  const commit = (v: number, lo = min, hi = max) => {
+    const next = round(Math.max(lo, Math.min(hi, v)));
+    if (next !== latest.current.value) latest.current.onChange(next); // nur echte Änderungen melden
+  };
 
   // logarithmisch: Reglerstellung 0 … POSITIONS ↔ Wert min … max
   const toPos = (v: number) => (Math.log(v / min) / Math.log(max / min)) * POSITIONS;
   const fromPos = (p: number) => min * (max / min) ** (p / POSITIONS);
+  /** Reglerstellung des aktuellen Werts */
+  const posOf = (v: number) => (log ? toPos(Math.max(min, Math.min(max, v))) : v);
 
   const minus = () => commit(log ? value / stepFactor : value - step);
   const plus = () => commit(log ? value * stepFactor : value + step);
@@ -109,10 +120,12 @@ export default function SettingSlider(props: Props) {
           min={log ? 0 : min}
           max={log ? POSITIONS : max}
           step={log ? 1 : step}
-          value={log ? toPos(Math.max(min, Math.min(max, value))) : value}
+          value={posOf(value)}
           disabled={disabled}
           onIonInput={(e) => {
             const p = e.detail.value as number;
+            // Regler steht schon beim aktuellen Wert → keine Bewegung des Nutzers, nichts melden
+            if (Math.abs(p - posOf(latest.current.value)) < 1e-6) return;
             commit(log ? fromPos(p) : p);
           }}
         >
