@@ -29,6 +29,32 @@
   color: var(--ion-color-primary);
   background: rgba(var(--ion-color-primary-rgb), 0.1);
 }
+.setting-slider-value.editable {
+  border: 1px dashed rgba(var(--ion-color-primary-rgb), 0.45);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: text;
+}
+.setting-slider-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ion-color-medium);
+}
+.setting-slider-input input {
+  width: 84px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--ion-color-primary);
+  background: var(--ion-background-color);
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: right;
+}
 .setting-slider-control { display: flex; align-items: center; margin-top: 4px; }
 .setting-slider-control ion-range {
   flex: 1;
@@ -90,3 +116,5 @@
 .banner-info > ion-icon { color: var(--ion-color-tertiary); }
 .banner-warning { background: rgba(var(--ion-color-warning-rgb), 0.2); }
 .banner-warning > ion-icon { color: var(--ion-color-warning-shade); }
+.banner-danger { background: rgba(var(--ion-color-danger-rgb), 0.14); }
+.banner-danger > ion-icon { color: var(--ion-color-danger); }

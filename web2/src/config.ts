@@ -26,6 +26,43 @@ export const BLE = {
   reconnectMaxAttempts: 30,
 } as const;
 
+/**
+ * Bildschirm "Erweitert": alle Einstellungen des DSP. Grenzen wie in der alten Oberfläche (web/js/config.js),
+ * dort teils aus der Firmware übernommen (markiert mit [Firmware]).
+ */
+export const ADVANCED = {
+  /** Pre/Post Gain in dB [Firmware] */
+  gain: { min: -30, max: 30, step: 0.5 },
+  /** Limiter-Grenze in dBFS [Firmware: LIMITER_MIN_DB, LIMITER_BLOCK_DB in src/Sound.cpp] */
+  limiter: { min: -24, max: -3, step: 0.5 },
+  /** Kompressor/Expander je Band [Firmware: setCompBand in src/Sound.cpp] */
+  comp: {
+    thrMin: -90,
+    thrMax: 0,
+    expMin: -100,
+    ratioMin: 1,
+    ratioMax: 10,
+    ratioStep: 0.1,
+    /** Expander fest 1:2, höchstens 40 dB Absenkung [Firmware: EXP_MAX_ATT_DB] */
+    expRatio: 2,
+    expMaxAttDb: 40,
+  },
+  /**
+   * Bänder des Kompressors/Expanders: Mittenfrequenzen in Hz, wie Hörtest und Diagnose.
+   * GEPLANT: 7 Bänder (die Firmware hat derzeit noch 4 Bänder mit Trennung 700 / 1500 / 3500 Hz).
+   */
+  compBands: [250, 500, 1000, 2000, 4000, 6000, 8000],
+  /** Filter: Regler-Bereich; im Eingabefeld ist mehr möglich (input) [Firmware: Grenzen in Api.cpp] */
+  filter: {
+    count: 8,
+    freq: { min: 20, max: 20000, inputMin: 10, inputMax: 20000 },
+    gain: { min: -20, max: 20, step: 0.5, inputMin: -45, inputMax: 45 },
+    q: { min: 0.3, max: 10, inputMin: 0.1, inputMax: 20 },
+    defaults: [250, 500, 1000, 2000, 4000, 6000, 8000, 16000],
+    defaultQ: 1.4,
+  },
+} as const;
+
 /** Bildschirm "Einfach". Bereiche sind PLATZHALTER, bis die ESP32-Befehle feststehen. */
 export const SIMPLE = {
   /** Verstärkung für leise Geräusche in dB */

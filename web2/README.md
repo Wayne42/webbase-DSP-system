@@ -34,6 +34,16 @@ src/services/ble/            Bluetooth: index (ble, useBleStatus, useMeter), tra
                              command-queue (Tempo: max. 3 unterwegs, neuester Wert gewinnt),
                              protocol (Stücke, JSON, Messwerte), speed-test, *.test.ts
 src/components/ConnectionButton  Bluetooth-Knopf oben rechts
+src/components/SettingSlider Regler mit Titel, Wert und −/+ (wiederverwendbar; optional logarithmisch und Wert antippen = genaue Eingabe)
+src/components/ToggleTile    große Umschalt-Kachel (Ton aus, Original hören)
+src/components/controls.css  Aussehen der wiederverwendbaren Bedienelemente und Hinweisbanner
+src/settings/simple-store.ts Werte von "Einfach" (PLATZHALTER: nur im Browser, später vom ESP32)
+src/pages/SimplePage         Bildschirm "Einfach"
+src/settings/dsp-store.ts    alle DSP-Einstellungen (Gains, Kompressor, Filter, Limiter, Ton aus; PLATZHALTER: nur im Browser)
+src/settings/compressor.ts   Kennlinien-Formel (gleich wie Firmware writeCompressor → synchron halten!)
+src/settings/eq.ts           Frequenzgang der EQ-Filter (gleiche Biquad-Formel wie Firmware → synchron halten!)
+src/components/advanced/     Bausteine für "Erweitert": Kennlinien (7 Bänder), EQ-Graph, Filter-Zeile, Zahlenformat
+src/pages/AdvancedPage       Bildschirm "Erweitert": Eingang → Dynamik → Equalizer → Ausgang → System
 src/calibration/steps.ts     Ablauf der Kalibrierung (alle Bildschirme, Gruppen)
 src/calibration/store.ts     Zustand der Kalibrierung (Schritt, Eingaben, im Browser gespeichert)
 src/calibration/demo.ts      PLATZHALTER: Mikrofon und EQ-Rechnung vorgetäuscht (wird ersetzt)

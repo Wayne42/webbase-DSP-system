@@ -1,0 +1,283 @@
+/* Bildschirm "Erweitert" (+ Bausteine aus components/advanced/) */
+.adv {
+  display: grid;
+  gap: 10px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding-bottom: 96px; /* Platz für den schwebenden Knopf */
+}
+.adv ion-card { margin: 0 0 12px; }
+.adv .muted { color: var(--ion-color-medium); }
+.adv .small { font-size: 13px; line-height: 1.4; margin: 4px 0 8px; }
+
+/* Sprungleiste unter der Titelleiste */
+.adv-jump {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 12px 8px;
+  background: var(--gradient-toolbar);
+  scrollbar-width: none;
+}
+.adv-jump button {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), 0.3);
+  background: rgba(var(--ion-background-color-rgb, 255, 255, 255), 0.35);
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.adv-jump button:active { background: rgba(var(--ion-color-primary-rgb), 0.18); }
+
+/* Abschnittsüberschrift mit Nummer = Platz in der Signalkette */
+.adv-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 4px 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.adv-section span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(var(--ion-color-primary-rgb), 0.15);
+  color: var(--ion-color-primary);
+  font-size: 13px;
+}
+.adv-sub { font-size: 15px; font-weight: 600; margin: 18px 0 0; color: var(--ion-text-color); }
+
+.adv-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+
+/* Schalter-Zeilen */
+.adv-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.adv-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(var(--ion-color-primary-rgb), 0.06);
+  color: var(--ion-text-color);
+}
+.adv-switch strong { display: block; font-size: 15px; }
+.adv-switch .muted { font-size: 13px; }
+.adv-switch + .banner { margin-top: 10px; }
+@media (max-width: 420px) { .adv-switches { grid-template-columns: 1fr; } }
+
+.band-range { text-align: center; margin: 6px 0 12px; font-size: 13px; }
+.adv-row-end { display: flex; justify-content: flex-end; }
+
+.adv-mute { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ---------- Kennlinien-Diagramm ---------- */
+.comp-chart-wrap { position: relative; margin-top: 8px; }
+.comp-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart-grid { stroke: rgba(var(--ion-text-color-rgb), 0.08); stroke-width: 1; }
+.chart-axis { fill: var(--ion-color-medium); font-size: 10px; }
+.chart-identity { stroke: rgba(var(--ion-text-color-rgb), 0.45); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.chart-line { fill: none; stroke-linejoin: round; }
+.chart-line.other { stroke: rgba(var(--ion-text-color-rgb), 0.22); stroke-width: 1.5; }
+.chart-line.selected { stroke: var(--ion-color-primary); stroke-width: 2.5; }
+.chart-end-label { fill: var(--ion-text-color); font-size: 10px; font-weight: 600; }
+.chart-hover line { stroke: rgba(var(--ion-text-color-rgb), 0.35); stroke-width: 1; }
+.chart-hover circle { fill: var(--ion-color-primary); stroke: var(--ion-background-color); stroke-width: 2; }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 0 0 6px; font-size: 12px; color: var(--ion-text-color); }
+.chart-legend li { opacity: 0.7; }
+.chart-legend li.selected { opacity: 1; font-weight: 600; }
+.legend-swatch { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+.chart-tooltip {
+  position: absolute;
+  /* unten rechts: dort verlaufen keine Linien */
+  right: 40px;
+  bottom: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--ion-background-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  color: var(--ion-text-color);
+  pointer-events: none;
+}
+.chart-tooltip-row { display: grid; grid-template-columns: 48px auto auto; gap: 8px; align-items: center; margin-top: 3px; }
+.chart-tooltip-row span:nth-child(2), .chart-tooltip-row span:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Filter-Zeilen ---------- */
+.filter-list { display: grid; gap: 8px; }
+.filter-row {
+  border-radius: 14px;
+  background: rgba(var(--ion-color-primary-rgb), 0.05);
+  border: 1px solid transparent;
+}
+.filter-row.open { border-color: rgba(var(--ion-color-primary-rgb), 0.25); }
+.filter-head { display: flex; align-items: center; gap: 6px; padding-right: 10px; }
+.filter-summary {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  color: var(--ion-text-color);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.filter-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(var(--ion-color-primary-rgb), 0.14);
+  color: var(--ion-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.filter-text { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.filter-text strong { min-width: 62px; }
+.filter-chevron { color: var(--ion-color-medium); transition: transform 0.2s; }
+.filter-row.open .filter-chevron { transform: rotate(180deg); }
+.filter-row.bypassed .filter-text { text-decoration: line-through; opacity: 0.55; }
+.filter-body { padding: 0 12px 10px; }
+.filter-type { font-size: 13px; color: var(--ion-color-medium); margin-bottom: 4px; }
+.filter-off { color: var(--ion-color-warning-shade); }
+
+/* Korrekturen nach Bildschirmtest */
+.adv-switch + .setting-slider { margin-top: 14px; }
+.adv-card-head ion-button { white-space: nowrap; }
+.adv-mute { grid-template-columns: 1fr; }
+
+/* ---------- Bandwahl Kompressor (7 Bänder) ---------- */
+.band-picker {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ion-color-primary-rgb), 0.07);
+}
+.band-picker button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.band-picker button.active {
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-weight: 600;
+}
+.chart-tooltip-row.selected { font-weight: 600; }
+.legend-swatch.other { background: rgba(var(--ion-text-color-rgb), 0.3); }
+.legend-swatch.identity { background: none; border-top: 2px dashed rgba(var(--ion-text-color-rgb), 0.45); height: 0; }
+.legend-swatch.area { background: rgba(var(--ion-color-primary-rgb), 0.25); height: 10px; }
+.legend-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle;
+  border: 1.5px solid var(--ion-color-primary); background: var(--ion-background-color);
+}
+
+/* ---------- EQ-Graph ---------- */
+.eq-chart-wrap { position: relative; }
+.eq-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart-zero { stroke: rgba(var(--ion-text-color-rgb), 0.3); stroke-width: 1; }
+.eq-total { fill: none; stroke: var(--ion-color-primary); stroke-width: 2.5; stroke-linejoin: round; }
+.eq-sel-area { fill: rgba(var(--ion-color-primary-rgb), 0.16); stroke: rgba(var(--ion-color-primary-rgb), 0.5); stroke-width: 1; stroke-dasharray: 3 3; }
+.eq-q line { stroke: var(--ion-text-color); stroke-width: 1.2; }
+.eq-q text { fill: var(--ion-text-color); font-size: 10px; font-weight: 600; }
+.eq-handle { cursor: pointer; }
+.eq-hit { fill: transparent; }
+.eq-dot { fill: var(--ion-background-color); stroke: var(--ion-color-primary); stroke-width: 1.5; }
+.eq-handle text { fill: var(--ion-text-color); font-size: 10px; font-weight: 600; pointer-events: none; }
+.eq-handle.selected .eq-dot { fill: var(--ion-color-primary); }
+.eq-handle.selected text { fill: var(--ion-color-primary-contrast); }
+.eq-handle.bypassed .eq-dot { stroke: var(--ion-color-medium); stroke-dasharray: 2 2; }
+.eq-handle.bypassed text { fill: var(--ion-color-medium); }
+.eq-readout { text-align: center; font-size: 13px; min-height: 18px; color: var(--ion-text-color); font-variant-numeric: tabular-nums; }
+
+/* ---------- Schwebender Knopf (System-Aktionen) ---------- */
+.fab-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  animation: fab-fade 0.15s ease-out;
+}
+.fab-actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  animation: fab-up 0.18s ease-out;
+}
+.fab-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ion-background-color);
+  color: var(--ion-text-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fab-action ion-icon {
+  flex: none;
+  font-size: 20px;
+  padding: 8px;
+  border-radius: 50%;
+  color: var(--ion-color-primary);
+  background: rgba(var(--ion-color-primary-rgb), 0.12);
+}
+.fab-action.danger ion-icon { color: var(--ion-color-danger); background: rgba(var(--ion-color-danger-rgb), 0.12); }
+.fab-action.danger strong { color: var(--ion-color-danger); }
+.fab-action strong { display: block; font-size: 15px; }
+.fab-action small { display: block; font-size: 12px; color: var(--ion-color-medium); }
+@keyframes fab-fade { from { opacity: 0; } }
+@keyframes fab-up { from { opacity: 0; transform: translateY(8px); } }
+/* dunkel: Kärtchen etwas heller als der abgedunkelte Hintergrund */
+:root.dark .fab-action { background: color-mix(in srgb, var(--ion-background-color) 82%, white); }
+
+/* Schalter im Menü (Ton aus, Original hören) */
+.fab-switch { min-width: 260px; }
+.fab-switch > span { flex: 1; }
+.fab-switch ion-toggle { pointer-events: none; }
+.fab-switch.on.danger ion-icon { color: var(--ion-color-danger); background: rgba(var(--ion-color-danger-rgb), 0.14); }
+.fab-switch.on.warning ion-icon { color: var(--ion-color-warning-shade); background: rgba(var(--ion-color-warning-rgb), 0.2); }
+.fab-switch.danger strong, .fab-switch.warning strong { color: var(--ion-text-color); }
+.fab-divider { justify-self: stretch; height: 1px; background: rgba(255, 255, 255, 0.55); margin: 2px 12px; }
+/* Punkt am Knopf, wenn Ton aus / Original hören an */
+.fab-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ion-background-color);
+  pointer-events: none;
+}
+.fab-badge.danger { background: var(--ion-color-danger); }
+.fab-badge.warning { background: var(--ion-color-warning); }

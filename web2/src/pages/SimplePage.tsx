@@ -20,6 +20,7 @@ import ToggleTile from '../components/ToggleTile';
 import { CALIBRATION, SIMPLE } from '../config';
 import { ble, useBleStatus } from '../services/ble';
 import { useStore } from '../services/store';
+import { dspSettings, setMuted } from '../settings/dsp-store';
 import { simpleSettings, updateSimple } from '../settings/simple-store';
 import './SimplePage.css';
 
@@ -28,6 +29,8 @@ const formatExpander = (v: number) => (v <= CALIBRATION.expanderMinDb ? 'Aus' : 
 
 export default function SimplePage() {
   const s = useStore(simpleSettings);
+  // "Ton aus" ist derselbe Schalter wie unter Erweitert → Ausgang
+  const muted = useStore(dspSettings, (d) => d.muted);
   const ble$ = useBleStatus();
   const connected = ble$.state === 'connected';
 
@@ -46,8 +49,8 @@ export default function SimplePage() {
 
         <div className="tiles">
           <ToggleTile
-            active={s.muted}
-            onToggle={() => updateSimple({ muted: !s.muted })}
+            active={muted}
+            onToggle={() => setMuted(!muted)}
             title="Ton aus"
             offText="Ton läuft"
             onText="Stumm"

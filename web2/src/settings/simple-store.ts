@@ -1,12 +1,10 @@
-// Zustand des Bildschirms "Einfach".
+// Zustand des Bildschirms "Einfach". "Ton aus" liegt in dsp-store.ts (gemeinsam mit "Erweitert").
 // PLATZHALTER: liegt vorerst nur im Browser (localStorage). Später kommen die Werte vom ESP32
 // und jede Änderung wird dorthin gesendet – dann wird nur diese Datei angepasst, die Oberfläche bleibt.
 import { CALIBRATION, SIMPLE } from '../config';
 import { createStore } from '../services/store';
 
 export interface SimpleSettings {
-  /** Ton aus */
-  muted: boolean;
   /** "Original hören": alle DSP-Einstellungen überspringen */
   bypass: boolean;
   /** Verstärkung für leise Geräusche (dB) */
@@ -20,7 +18,6 @@ export interface SimpleSettings {
 const STORAGE_KEY = 'dsp2.simple';
 
 const DEFAULTS: SimpleSettings = {
-  muted: false,
   bypass: false,
   gainSoftDb: SIMPLE.gainSoft.start,
   gainLoudDb: SIMPLE.gainLoud.start,
