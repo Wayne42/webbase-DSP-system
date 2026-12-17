@@ -1,9 +1,9 @@
 // Bildschirm "Einfach": das Nötigste für den Alltag.
 //   Ton aus · Original hören (DSP-Einstellungen überspringen) · Verstärkung leise/laut · Störgeräusch ausblenden
-// Werte: settings/simple-store.ts (vorerst nur im Browser, noch keine Befehle an den ESP32).
+// Werte: settings/simple-store.ts. Die Regler werden über die gewählte Übersetzungs-Variante (translation/)
+// in DSP-Einstellungen umgerechnet und automatisch gesendet. "Ton aus" und "Original hören" gehen direkt.
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonIcon } from '@ionic/react';
 import {
-  bluetoothOutline,
   chevronForward,
   earOutline,
   micOutline,
@@ -14,14 +14,21 @@ import {
   volumeMute,
 } from 'ionicons/icons';
 
+import ConnectionBanner from '../components/ConnectionBanner';
 import PageLayout from '../components/PageLayout';
 import SettingSlider from '../components/SettingSlider';
 import ToggleTile from '../components/ToggleTile';
 import { CALIBRATION, SIMPLE } from '../config';
-import { ble, useBleStatus } from '../services/ble';
 import { useStore } from '../services/store';
 import { dspSettings, setMuted } from '../settings/dsp-store';
-import { simpleSettings, updateSimple } from '../settings/simple-store';
+import { simpleSettings, updateSimple, type SimpleSettings } from '../settings/simple-store';
+import { applySimple } from '../translation';
+
+/** Regler geändert: merken und über die Variante in den DSP übertragen */
+function change(part: Partial<SimpleSettings>): void {
+  updateSimple(part);
+  applySimple(simpleSettings.get());
+}
 import './SimplePage.css';
 
 const formatGain = (v: number) => (v > 0 ? `+${v} dB` : '0 dB');
@@ -31,21 +38,11 @@ export default function SimplePage() {
   const s = useStore(simpleSettings);
   // "Ton aus" ist derselbe Schalter wie unter Erweitert → Ausgang
   const muted = useStore(dspSettings, (d) => d.muted);
-  const ble$ = useBleStatus();
-  const connected = ble$.state === 'connected';
 
   return (
     <PageLayout title="Einstellungen">
       <div className="simple">
-        {!connected && ble$.state !== 'unsupported' && (
-          <div className="banner banner-info">
-            <IonIcon icon={bluetoothOutline} />
-            <span>Nicht verbunden – Änderungen kommen erst nach dem Verbinden am Lautsprecher an.</span>
-            <IonButton size="small" fill="clear" onClick={() => void ble.connect()} disabled={ble$.state !== 'idle'}>
-              Verbinden
-            </IonButton>
-          </div>
-        )}
+        <ConnectionBanner />
 
         <div className="tiles">
           <ToggleTile
@@ -89,7 +86,7 @@ export default function SimplePage() {
               max={SIMPLE.gainSoft.max}
               step={SIMPLE.gainSoft.step}
               format={formatGain}
-              onChange={(v) => updateSimple({ gainSoftDb: v })}
+              onChange={(v) => change({ gainSoftDb: v })}
               startLabel={<IonIcon icon={volumeLowOutline} />}
               disabled={s.bypass}
             />
@@ -101,7 +98,7 @@ export default function SimplePage() {
               max={SIMPLE.gainLoud.max}
               step={SIMPLE.gainLoud.step}
               format={formatGain}
-              onChange={(v) => updateSimple({ gainLoudDb: v })}
+              onChange={(v) => change({ gainLoudDb: v })}
               startLabel={<IonIcon icon={volumeHighOutline} />}
               disabled={s.bypass}
             />
@@ -121,7 +118,7 @@ export default function SimplePage() {
               max={CALIBRATION.expanderMaxDb}
               step={CALIBRATION.expanderStepDb}
               format={formatExpander}
-              onChange={(v) => updateSimple({ expanderDb: v })}
+              onChange={(v) => change({ expanderDb: v })}
               startLabel="aus"
               endLabel={<IonIcon icon={volumeMuteOutline} />}
               disabled={s.bypass}

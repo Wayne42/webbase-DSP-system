@@ -15,6 +15,8 @@ import WizardFooter from '../components/calibration/WizardFooter';
 import WizardProgress from '../components/calibration/WizardProgress';
 import { STEPS, levelKey, type Step } from '../calibration/steps';
 import { back, calibration, next, type CalibrationState } from '../calibration/store';
+import { ble } from '../services/ble';
+import { applyCalibration, currentTranslation } from '../translation';
 import { useStore } from '../services/store';
 import '../components/calibration/calibration.css';
 
@@ -82,7 +84,17 @@ export default function CalibrationPage() {
       onBack={state.index > 0 ? back : undefined}
       onNext={
         isLast
-          ? () => void showToast({ message: 'Übernehmen folgt, sobald die ESP32-Befehle feststehen.', duration: 3000, position: 'top' })
+          ? () => {
+              // gewählte Variante rechnet alles in DSP-Einstellungen um; dsp-sync sendet die Änderungen
+              applyCalibration(state);
+              const sent = ble.status.get().state === 'connected';
+              void showToast({
+                message: sent ? `Übernommen (${currentTranslation().name}) und an den Lautsprecher gesendet.` : 'Nicht verbunden – bitte mit dem Lautsprecher verbinden und erneut übernehmen.',
+                duration: 3500,
+                position: 'top',
+                color: sent ? 'success' : 'warning',
+              });
+            }
           : next
       }
       nextLabel={isLast ? 'Übernehmen' : state.index === 0 ? 'Los geht’s' : 'Weiter'}

@@ -396,3 +396,10 @@
 .range-note { position: absolute; left: 8px; top: -3px; font-size: 11px; color: var(--ion-color-medium); }
 .range-expander { grid-column: 2 / 4; font-size: 13px; color: var(--ion-text-color-step-250); }
 .range-span { text-align: right; color: var(--ion-color-medium); font-variant-numeric: tabular-nums; }
+
+/* Auswahl der Übersetzungs-Variante im Ergebnis */
+.variant-select { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 14px; color: var(--ion-text-color); }
+.variant-select select {
+  flex: 1; padding: 6px 8px; border-radius: 10px; font: inherit; font-weight: 600;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), 0.3); background: var(--ion-background-color); color: var(--ion-text-color);
+}

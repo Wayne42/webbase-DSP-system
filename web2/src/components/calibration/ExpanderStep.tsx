@@ -1,11 +1,14 @@
 // Schritt "Stille": Grundrauschen des Lautsprechers mit dem Expander ausblenden.
 // Der Nutzer schiebt den Regler, bis das Störgeräusch weg ist. Alle folgenden Tests bauen darauf auf.
-// (Später schreibt der Regler die Expander-Schwelle in den DSP; jetzt nur Oberfläche.)
+// Jede Reglerbewegung geht über die gewählte Übersetzungs-Variante sofort in den DSP (translation/, expanderStep),
+// damit man das Ausblenden direkt hört.
+import { useEffect } from 'react';
 import { IonButton, IonCheckbox, IonIcon, IonRange } from '@ionic/react';
 import { add, pauseCircleOutline, remove, volumeMuteOutline, earOutline, arrowForwardCircleOutline } from 'ionicons/icons';
 
 import { CALIBRATION } from '../../config';
 import { setExpander, type ExpanderSetting } from '../../calibration/store';
+import { applyExpanderStep } from '../../translation';
 
 const HOW_TO = [
   { icon: pauseCircleOutline, text: 'Podcast oder Musik pausieren, sodass nichts mehr läuft.' },
@@ -26,6 +29,13 @@ export default function ExpanderStep({ expander, laterStepsDone }: Props) {
   const off = value <= lo;
   const disabled = !!expander.noHiss;
   const set = (v: number) => setExpander({ threshold: Math.max(lo, Math.min(hi, v)), noHiss: false });
+
+  // in den DSP (nur wenn etwas eingestellt ist; "kein Störgeräusch" = Expander aus)
+  const active = expander.noHiss ? undefined : expander.threshold;
+  const touched = expander.noHiss !== undefined || expander.threshold !== undefined;
+  useEffect(() => {
+    if (touched) applyExpanderStep(active);
+  }, [active, touched]);
 
   return (
     <div className="step">

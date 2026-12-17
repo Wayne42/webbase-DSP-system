@@ -1,13 +1,16 @@
 // Mikrofon-Kalibrierung: je Frequenz 3 Töne (leise / mittel / laut), das Handy misst den Pegel am Hörplatz.
 // Leise/mittel/laut kommen aus den Zwischenergebnissen des Ton-Tests (calibration/mic-plan.ts).
 // Läuft automatisch durch; Abbrechen jederzeit; jede Frequenz einzeln wiederholbar.
-// Messen und Pegelanzeige kommen vorerst aus calibration/demo.ts (Platzhalter).
+// Der Ton kommt echt aus dem DSP (/testSignal). Messen und Pegelanzeige kommen vorerst aus calibration/demo.ts
+// (PLATZHALTER: die Mikrofon-Aufnahme ist noch nicht eingebaut).
 import { useEffect, useRef, useState } from 'react';
 import { IonButton, IonIcon, IonProgressBar, IonSpinner } from '@ionic/react';
 import { micOutline, phonePortraitOutline, refresh, stop } from 'ionicons/icons';
 
 import { CALIBRATION } from '../../config';
 import { demoMeasureMic, demoMicLevel } from '../../calibration/demo';
+import { ble } from '../../services/ble';
+import { sendTestSignal, stopTestSignal } from '../../services/dsp-api';
 import { micPlan } from '../../calibration/mic-plan';
 import { formatFreq } from '../../calibration/steps';
 import { clearMic, setMic, type MicLevel, type MicPoint, type Range } from '../../calibration/store';
@@ -60,10 +63,14 @@ export default function MicStep({ mic, levels }: Props) {
     only?.forEach(clearMic);
     try {
       for (const freq of only ?? CALIBRATION.frequencies) {
-        const plan = micPlan(levels[freq]);
+        const plan = micPlan(levels[freq], freq);
         for (const { id: level } of LEVELS) {
           if (!only && mic[freq]?.[level] !== undefined) continue;
           setRunning({ freq, level });
+          // Ton aus dem DSP (Musik bleibt dazwischen stumm: hold)
+          if (ble.status.get().state === 'connected') {
+            await sendTestSignal({ type: 'sine', freq, level: plan[level], duration: 2000, hold: true }).catch(() => undefined);
+          }
           const value = await demoMeasureMic(freq, level, plan[level], abort.signal);
           setMic(freq, level, value);
         }
@@ -71,6 +78,7 @@ export default function MicStep({ mic, levels }: Props) {
     } catch (err) {
       if ((err as Error).name !== 'AbortError') throw err;
     } finally {
+      if (ble.status.get().state === 'connected') void stopTestSignal().catch(() => undefined);
       if (abortRef.current === abort) setRunning(null);
     }
   }
@@ -139,7 +147,7 @@ export default function MicStep({ mic, levels }: Props) {
         </thead>
         <tbody>
           {CALIBRATION.frequencies.map((f) => {
-            const plan = micPlan(levels[f]);
+            const plan = micPlan(levels[f], f);
             return (
               <tr key={f} className={running?.freq === f ? 'active' : ''}>
                 <th scope="row">{formatFreq(f)}</th>

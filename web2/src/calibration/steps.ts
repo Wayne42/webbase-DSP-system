@@ -30,6 +30,9 @@ export type Step =
 /** Schlüssel, unter dem die Grenzen gespeichert werden: "noise" oder die Frequenz */
 export const levelKey = (freq: number | null) => (freq === null ? 'noise' : String(freq));
 
+/** lautester Reglerwert: Rauschen (freq null) bzw. Ton */
+export const levelMax = (freq: number | null) => (freq === null ? CALIBRATION.levelMaxDb.noise : CALIBRATION.levelMaxDb.tone);
+
 function buildSteps(): Step[] {
   const steps: Step[] = [
     { id: 'intro', group: 'prep', kind: 'intro' },

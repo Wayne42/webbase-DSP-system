@@ -1,16 +1,19 @@
 // Ergebnis: EQ-Kurve, Wohlfühlbereich je Ton, einzelne Schritte wiederholen, neu beginnen.
-// Die EQ-Werte kommen vorerst aus calibration/demo.ts (Platzhalter-Rechnung).
+// Die Vorschau rechnet die gewählte Übersetzungs-Variante (translation/) – genau das, was "Übernehmen" einstellt.
 import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonChip, IonIcon, IonItem, IonLabel, IonList, useIonAlert } from '@ionic/react';
 import { micOutline, pulseOutline, refreshOutline, volumeMediumOutline, volumeMuteOutline } from 'ionicons/icons';
 
 import { CALIBRATION } from '../../config';
-import { demoEqCurve } from '../../calibration/demo';
 import { formatFreq, groupStart, stepIndex } from '../../calibration/steps';
 import { goTo, restart, type CalibrationState, type Range } from '../../calibration/store';
-import EqChart from './EqChart';
+import FilterChart from '../advanced/FilterChart';
+import { dbfs } from '../advanced/format';
+import { useStore } from '../../services/store';
+import { dspSettings } from '../../settings/dsp-store';
+import { selectTranslation, useTranslation, VARIANTS } from '../../translation';
 
 const L_MIN = CALIBRATION.levelMinDb;
-const L_SPAN = CALIBRATION.levelMaxDb - CALIBRATION.levelMinDb;
+const L_SPAN = CALIBRATION.levelMaxDb.tone - CALIBRATION.levelMinDb;
 const pct = (db: number) => `${((db - L_MIN) / L_SPAN) * 100}%`;
 
 /** Balken von leisester bis lautester angenehmer Lautstärke */
@@ -42,7 +45,9 @@ function expanderText({ expander }: CalibrationState): string {
 
 export default function ResultStep({ state }: { state: CalibrationState }) {
   const [showAlert] = useIonAlert();
-  const eq = demoEqCurve(state);
+  const variant = useTranslation();
+  const current = useStore(dspSettings);
+  const preview = variant.calibration(state, current);
 
   const confirmRestart = () =>
     void showAlert({
@@ -63,10 +68,30 @@ export default function ResultStep({ state }: { state: CalibrationState }) {
       <IonCard>
         <IonCardHeader className="card-header-row">
           <IonCardTitle>EQ</IonCardTitle>
-          <IonChip color="warning">Vorschau – Berechnung folgt</IonChip>
+          <IonChip color="medium">Vorschau</IonChip>
         </IonCardHeader>
         <IonCardContent>
-          <EqChart points={eq} />
+          {/* Variante wählen: nur sichtbar, wenn es mehr als eine gibt (neue in translation/index.ts eintragen) */}
+          {VARIANTS.length > 1 && (
+            <label className="variant-select">
+              <span>Berechnung</span>
+              <select value={variant.id} onChange={(e) => selectTranslation(e.target.value)}>
+                {VARIANTS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="muted small">
+            <strong>{variant.name}:</strong> {variant.description}
+          </p>
+          <FilterChart filters={preview.filters} selected={null} onSelect={() => undefined} />
+          <p className="muted small">
+            Störgeräusch: {preview.comp.expEnabled ? `Expander an (ab ${dbfs(preview.comp.bands[0].expThreshold)} im DSP)` : 'Expander aus'}. „Übernehmen“ stellt
+            genau das ein und überträgt es an den Lautsprecher.
+          </p>
         </IonCardContent>
       </IonCard>
 

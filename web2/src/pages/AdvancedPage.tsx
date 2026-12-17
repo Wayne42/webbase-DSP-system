@@ -19,7 +19,6 @@ import {
   useIonToast,
 } from '@ionic/react';
 import {
-  bluetoothOutline,
   cloudUploadOutline,
   earOutline,
   ellipsisVertical,
@@ -33,12 +32,14 @@ import CompressorChart from '../components/advanced/CompressorChart';
 import FilterChart from '../components/advanced/FilterChart';
 import FilterRow from '../components/advanced/FilterRow';
 import { dbfs, hz, num, signedDb } from '../components/advanced/format';
+import ConnectionBanner from '../components/ConnectionBanner';
 import PageLayout from '../components/PageLayout';
 import PillGroup from '../components/PillGroup';
 import SettingSlider from '../components/SettingSlider';
 import ToggleTile from '../components/ToggleTile';
 import { ADVANCED } from '../config';
-import { ble, useBleStatus } from '../services/ble';
+import { useBleStatus } from '../services/ble';
+import { applyAllToDsp, resetEverything } from '../services/dsp-sync';
 import { useStore } from '../services/store';
 import {
   copyCompBandToAll,
@@ -68,7 +69,7 @@ export default function AdvancedPage() {
   const s = useStore(dspSettings);
   // "Original hören" = derselbe Schalter wie auf "Einfach"
   const bypass = useStore(simpleSettings, (x) => x.bypass);
-  const ble$ = useBleStatus();
+  const connected = useBleStatus().state === 'connected';
   const content = useRef<HTMLIonContentElement>(null);
   const [band, setBand] = useState(0);
   const [openFilters, setOpenFilters] = useState<Set<number>>(new Set());
@@ -119,15 +120,7 @@ export default function AdvancedPage() {
   return (
     <PageLayout title="Erweiterte Einstellungen" subheader={subheader} contentRef={content}>
       <div className="adv">
-        {ble$.state !== 'connected' && ble$.state !== 'unsupported' && (
-          <div className="banner banner-info">
-            <IonIcon icon={bluetoothOutline} />
-            <span>Nicht verbunden – Änderungen kommen erst nach dem Verbinden am Lautsprecher an.</span>
-            <IonButton size="small" fill="clear" onClick={() => void ble.connect()} disabled={ble$.state !== 'idle'}>
-              Verbinden
-            </IonButton>
-          </div>
-        )}
+        <ConnectionBanner />
         {s.muted && (
           <div className="banner banner-danger">
             <IonIcon icon={volumeMute} />
@@ -416,11 +409,13 @@ export default function AdvancedPage() {
               className="fab-action"
               onClick={() => {
                 setFabOpen(false);
-                void showToast({
-                  message: 'Platzhalter – Senden folgt, wenn die Befehle feststehen.',
-                  duration: 2200,
-                  position: 'top',
-                });
+                if (!connected) {
+                  void showToast({ message: 'Nicht verbunden – erst mit dem Lautsprecher verbinden.', duration: 2500, position: 'top' });
+                  return;
+                }
+                applyAllToDsp()
+                  .then(() => showToast({ message: 'Alle Einstellungen an den DSP übertragen.', duration: 2000, position: 'top', color: 'success' }))
+                  .catch((e: Error) => showToast({ message: `Fehler: ${e.message}`, duration: 4000, position: 'top', color: 'danger' }));
               }}
             >
               <IonIcon icon={cloudUploadOutline} />
@@ -439,7 +434,15 @@ export default function AdvancedPage() {
                   message: 'Gains 0 dB, Filter neutral, Kompressor und Expander aus, Limiter an bei −3 dBFS. Kalibrierung und Hörtest bleiben.',
                   buttons: [
                     { text: 'Abbrechen', role: 'cancel' },
-                    { text: 'Zurücksetzen', role: 'destructive', handler: () => resetAll() },
+                    {
+                      text: 'Zurücksetzen',
+                      role: 'destructive',
+                      handler: () => {
+                        // verbunden: auf dem ESP32 zurücksetzen und neu laden; sonst nur die Vorschau im Browser
+                        if (!connected) return resetAll();
+                        resetEverything().catch((e: Error) => showToast({ message: `Fehler: ${e.message}`, duration: 4000, position: 'top', color: 'danger' }));
+                      },
+                    },
                   ],
                 });
               }}

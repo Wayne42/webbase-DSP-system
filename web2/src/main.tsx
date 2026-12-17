@@ -5,6 +5,8 @@ import { setupIonicReact } from '@ionic/react';
 import App from './App';
 import { initTheme } from './theme/theme';
 import { ble } from './services/ble';
+// Abgleich mit dem ESP32 (lädt beim Verbinden, sendet jede Änderung) – muss einmal geladen werden
+import './services/dsp-sync';
 
 // Ionic-Grundstil (Pflicht)
 import '@ionic/react/css/core.css';

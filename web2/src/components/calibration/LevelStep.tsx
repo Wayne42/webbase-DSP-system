@@ -1,13 +1,15 @@
 // Regler-Schritt: leiseste bzw. lauteste angenehme Lautstärke einstellen – für das Rauschen und jede Frequenz.
-// Der Ton läuft, solange der Bildschirm offen ist (später vom DSP; jetzt nur angedeutet), Pause ist möglich.
+// Der Ton kommt aus dem DSP (services/test-tone.ts) und läuft, solange der Bildschirm offen ist; Pause ist möglich.
+// Rauschen = rosa Rauschen, Töne = Sinus. Ohne Verbindung läuft kein Ton.
 import { useState } from 'react';
 import { IonButton, IonCheckbox, IonIcon, IonRange } from '@ionic/react';
 import { add, informationCircleOutline, pause, play, remove, volumeHighOutline, volumeLowOutline } from 'ionicons/icons';
 
 import { CALIBRATION } from '../../config';
-import { formatFreq, levelKey, type Bound } from '../../calibration/steps';
+import { formatFreq, levelKey, levelMax, type Bound } from '../../calibration/steps';
 import { setInaudible, setLevel, type Range } from '../../calibration/store';
 import FreqChips from './FreqChips';
+import { useTestTone } from '../../services/test-tone';
 
 interface Props {
   freq: number | null;
@@ -46,7 +48,11 @@ export default function LevelStep({ freq, bound, range, levels, reached }: Props
   const lowest = bound === 'max' && range?.min !== undefined ? range.min : CALIBRATION.levelMinDb;
   const stored = range?.[bound];
   const value = stored ?? lowest;
-  const set = (v: number) => setLevel(key, bound, Math.max(lowest, Math.min(CALIBRATION.levelMaxDb, v)));
+  const set = (v: number) => setLevel(key, bound, Math.max(lowest, Math.min(levelMax(freq), v)));
+
+  // Ton aus dem DSP; nicht im Hinweis-Fall "auch ganz laut nichts gehört"
+  const silentStep = bound === 'max' && !!range?.inaudible;
+  useTestTone(playing && !silentStep ? (isNoise ? { type: 'noise', level: value } : { type: 'sine', freq: freq ?? 1000, level: value }) : null);
 
   const overline = isNoise
     ? `Rauschen · ${bound === 'min' ? 'leise' : 'laut'}`
@@ -104,7 +110,7 @@ export default function LevelStep({ freq, bound, range, levels, reached }: Props
           className="level-range"
           aria-label="Lautstärke"
           min={lowest}
-          max={CALIBRATION.levelMaxDb}
+          max={levelMax(freq)}
           step={CALIBRATION.levelStepDb}
           value={value}
           onIonInput={(e) => set(e.detail.value as number)}

@@ -34,12 +34,20 @@ src/services/ble/            Bluetooth: index (ble, useBleStatus, useMeter), tra
                              command-queue (Tempo: max. 3 unterwegs, neuester Wert gewinnt),
                              protocol (Stücke, JSON, Messwerte), speed-test, *.test.ts
 src/components/ConnectionButton  Bluetooth-Knopf oben rechts
+src/components/ConnectionBanner  Hinweis "nicht verbunden = nur Vorschau" bzw. "lädt …"
+src/components/SyncMessages  Fehlermeldung, wenn ein Befehl an den ESP32 scheitert
+src/services/dsp-api.ts      ALLE ESP32-Befehle (/settings, /preGain, /filterN, /compressor, /testSignal …) – Änderungen an der Firmware-API nur hier
+src/services/dsp-sync.ts     verbindet Einstellungen und ESP32: beim Verbinden laden, danach nur Geändertes senden
+src/services/test-tone.ts    Testton aus dem DSP, solange ein Bildschirm ihn braucht (mit Ablaufzeit)
+src/translation/             ÜBERSETZUNG Hörtest/Einfach → DSP-Einstellungen, mehrere Varianten:
+                             types.ts (Schnittstelle), standard.ts (Variante "Standard"), vorlage.ts (Kopiervorlage),
+                             index.ts (Liste VARIANTS + Auswahl). Neue Variante: vorlage.ts kopieren, in VARIANTS eintragen.
 src/components/SettingSlider Regler mit Titel, Wert und −/+ (wiederverwendbar; optional logarithmisch und Wert antippen = genaue Eingabe)
 src/components/ToggleTile    große Umschalt-Kachel (Ton aus, Original hören)
 src/components/controls.css  Aussehen der wiederverwendbaren Bedienelemente und Hinweisbanner
-src/settings/simple-store.ts Werte von "Einfach" (PLATZHALTER: nur im Browser, später vom ESP32)
+src/settings/simple-store.ts Werte von "Einfach" (im Browser; daraus rechnet translation/ die DSP-Einstellungen)
 src/pages/SimplePage         Bildschirm "Einfach"
-src/settings/dsp-store.ts    alle DSP-Einstellungen (Gains, Kompressor, Filter, Limiter, Ton aus; PLATZHALTER: nur im Browser)
+src/settings/dsp-store.ts    alle DSP-Einstellungen (Gains, Kompressor, Filter, Limiter, Ton aus); beim Verbinden vom ESP32 geladen
 src/settings/compressor.ts   Kennlinien-Formel (gleich wie Firmware writeCompressor → synchron halten!)
 src/settings/eq.ts           Frequenzgang der EQ-Filter (gleiche Biquad-Formel wie Firmware → synchron halten!)
 src/components/advanced/     Bausteine für "Erweitert": Kennlinien (4 Bänder), EQ-Graph, Filter-Zeile, Zahlenformat
@@ -47,12 +55,13 @@ src/pages/AdvancedPage       Bildschirm "Erweitert": Eingang → Dynamik → Equ
 src/components/PillGroup     kompakte Auswahl (L/R, Einheit, Band), wiederverwendbar
 src/diagnosis/store.ts       Zustand "Diagnose": Live an/aus, Anhalten, Kanal, Einheit, Umgehen (nicht gespeichert), Testsignale
 src/diagnosis/levels.ts      Umrechnung Rohwert ↔ dBFS, Leistungs-Summe, Testsignal-Spitzen (Stand alte Firmware)
-src/diagnosis/demo.ts        PLATZHALTER: vorgetäuschte Messwerte (rechnen die Kette mit den Einstellungen nach)
+src/diagnosis/live.ts        Messwerte: verbunden echt vom ESP32 (Rohwerte → dBFS, geglättet), sonst aus demo.ts
+src/diagnosis/demo.ts        PLATZHALTER ohne Verbindung: vorgetäuschte Messwerte (rechnen die Kette mit den Einstellungen nach)
 src/components/diagnosis/    Ausgangspegel, Band-Diagramm vorher/nachher, Testsignale, Messtabelle
 src/pages/DiagnosisPage      Bildschirm "Diagnose"
 src/calibration/steps.ts     Ablauf der Kalibrierung (alle Bildschirme, Gruppen)
 src/calibration/store.ts     Zustand der Kalibrierung (Schritt, Eingaben, im Browser gespeichert)
-src/calibration/demo.ts      PLATZHALTER: Mikrofon und EQ-Rechnung vorgetäuscht (wird ersetzt)
+src/calibration/demo.ts      PLATZHALTER: Mikrofon-Aufnahme vorgetäuscht (der Ton kommt echt aus dem DSP)
 src/components/calibration/  je Schritt eine Datei + Fortschritt, Fußleiste, EQ-Diagramm, CSS
 src/pages/CalibrationPage    setzt die Kalibrierung zusammen (wann darf man weiter?)
 ```

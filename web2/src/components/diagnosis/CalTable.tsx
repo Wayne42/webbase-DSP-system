@@ -37,7 +37,7 @@ export default function CalTable({ cal }: { cal: CalibrationState }) {
         </thead>
         <tbody>
           {freqs.map((f) => {
-            const plan = micPlan(cal.levels[levelKey(f)]);
+            const plan = micPlan(cal.levels[levelKey(f)], f);
             return (
               <tr key={f}>
                 <th>{hz(f)}</th>

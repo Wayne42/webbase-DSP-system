@@ -5,7 +5,7 @@
 //   3 Zum Vergleich umgehen (EQ, Kompressor, Expander, Limiter – vorübergehend, wird nicht gespeichert)
 //   4 Testsignale aus diesem Gerät
 //   5 Messtabelle vom Einmessen
-// Messwerte: diagnosis/demo.ts (PLATZHALTER, bis die Werte vom ESP32 kommen). Stil teilt sich Klassen mit AdvancedPage.css.
+// Messwerte: diagnosis/live.ts – verbunden echt vom ESP32, sonst Demo (diagnosis/demo.ts). Stil teilt sich Klassen mit AdvancedPage.css.
 import { useRef } from 'react';
 import {
   IonButton,
@@ -27,7 +27,9 @@ import PageLayout from '../components/PageLayout';
 import PillGroup from '../components/PillGroup';
 import { DIAGNOSIS } from '../config';
 import { calibration } from '../calibration/store';
-import { DEMO_SPL_OFFSET, useLevels } from '../diagnosis/demo';
+import { DEMO_SPL_OFFSET } from '../diagnosis/demo';
+import { useLevels } from '../diagnosis/live';
+import { useBleStatus } from '../services/ble';
 import { dbfsToRaw } from '../diagnosis/levels';
 import { diagnosis, setAllBypass, setBypass, setLive, updateDiagnosis, type BypassKey, type Channel, type Unit } from '../diagnosis/store';
 import { useStore } from '../services/store';
@@ -52,7 +54,8 @@ const BYPASS: { key: BypassKey; label: string }[] = [
 export default function DiagnosisPage() {
   const d = useStore(diagnosis);
   const cal = useStore(calibration);
-  const levels = useLevels(d.live, d.frozen);
+  const connected = useBleStatus().state === 'connected';
+  const levels = useLevels(d.live, d.frozen, connected);
   const content = useRef<HTMLIonContentElement>(null);
 
   // "dB am Hörplatz" erst nach dem Einmessen (Demo: fester Versatz)
@@ -102,10 +105,12 @@ export default function DiagnosisPage() {
   return (
     <PageLayout title="Diagnose" actions={actions} subheader={subheader} contentRef={content}>
       <div className="adv diag">
-        <div className="banner banner-info">
-          <IonIcon icon={flaskOutline} />
-          <span>Demo-Daten: Die Messwerte sind vorgetäuscht, bis sie vom ESP32 kommen. Sie reagieren aber auf Ihre Einstellungen.</span>
-        </div>
+        {!connected && (
+          <div className="banner banner-info">
+            <IonIcon icon={flaskOutline} />
+            <span>Nicht verbunden – angezeigt werden Demo-Werte. Sie reagieren auf Ihre Einstellungen. Nach dem Verbinden kommen die echten Messwerte.</span>
+          </div>
+        )}
 
         {!d.live && (
           <div className="banner banner-info">

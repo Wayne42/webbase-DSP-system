@@ -15,6 +15,7 @@ import { IonReactHashRouter } from '@ionic/react-router';
 import { Navigate, Route } from 'react-router-dom';
 
 import AppMenu from './components/AppMenu';
+import SyncMessages from './components/SyncMessages';
 import { SCREENS, START_PATH } from './screens';
 
 // Hash-Router (#/einfach): GitHub Pages kennt keine Unterseiten,
@@ -26,6 +27,7 @@ export default function App() {
         {/* SplitPane: auf breiten Bildschirmen bleibt das Menü offen, auf dem Handy ist es ausklappbar */}
         <IonSplitPane contentId="main" when="lg">
           <AppMenu />
+          <SyncMessages />
           {/* Hauptbereich: id="main" verbindet ihn mit Menü und SplitPane */}
           <div id="main" className="ion-page">
             <IonTabs>

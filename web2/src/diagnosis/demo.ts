@@ -6,8 +6,6 @@
 //             mit den Einstellungen aus "Erweitert" und "Zum Vergleich umgehen" (vereinfacht je Band)
 // Alle Werte in dBFS. Die Oberfläche rechnet daraus Rohwerte bzw. dB am Hörplatz.
 // ===========================================================================================
-import { useEffect, useState } from 'react';
-
 import { ADVANCED, DIAGNOSIS } from '../config';
 import { gainDb } from '../settings/compressor';
 import { dspSettings } from '../settings/dsp-store';
@@ -16,13 +14,7 @@ import { simpleSettings } from '../settings/simple-store';
 import { powerSum } from './levels';
 import { diagnosis, type Channel, type TestSignal } from './store';
 
-export interface Levels {
-  /** je Kanal ein Wert pro Band (dBFS) */
-  pre: Record<Channel, number[]>;
-  post: Record<Channel, number[]>;
-  /** Ausgangspegel L/R (dBFS) */
-  out: Record<Channel, number>;
-}
+import type { Levels } from './live';
 
 /** Demo: dB am Hörplatz = dBFS + dieser Wert (später aus der Kalibrierung je Band) */
 export const DEMO_SPL_OFFSET = 100;
@@ -40,7 +32,8 @@ function signalInBand(s: TestSignal, fb: number): number {
   return s.level - 22 * octaves - (s.type === 'band' ? 1 : 0);
 }
 
-function measure(): Levels {
+/** eine vorgetäuschte Messung (ohne Glättung) */
+export function demoMeasure(): Levels {
   const d = diagnosis.get();
   const dsp = dspSettings.get();
   const original = simpleSettings.get().bypass;
@@ -71,34 +64,4 @@ function measure(): Levels {
     result.out[ch] = powerSum(result.post[ch]);
   }
   return result;
-}
-
-const smooth = (old: number, next: number) => old + DIAGNOSIS.smoothing * (next - old);
-
-/**
- * Messwerte für die Anzeige: alle 250 ms neu, geglättet. Nur solange "Live" an und nicht angehalten ist;
- * danach bleiben die letzten Werte stehen. null = noch nie gemessen.
- */
-export function useLevels(live: boolean, frozen: boolean): Levels | null {
-  const [levels, setLevels] = useState<Levels | null>(null);
-
-  useEffect(() => {
-    if (!live || frozen) return;
-    const tick = () =>
-      setLevels((old) => {
-        const next = measure();
-        if (!old) return next;
-        const mix = (a: number[], b: number[]) => b.map((v, i) => smooth(a[i], v));
-        return {
-          pre: { L: mix(old.pre.L, next.pre.L), R: mix(old.pre.R, next.pre.R) },
-          post: { L: mix(old.post.L, next.post.L), R: mix(old.post.R, next.post.R) },
-          out: { L: smooth(old.out.L, next.out.L), R: smooth(old.out.R, next.out.R) },
-        };
-      });
-    tick();
-    const timer = setInterval(tick, DIAGNOSIS.intervalMs);
-    return () => clearInterval(timer);
-  }, [live, frozen]);
-
-  return levels;
 }

@@ -100,9 +100,12 @@ export const SIMPLE = {
 export const CALIBRATION = {
   /** Reihenfolge der Töne im Test: Mitte zuerst (am leichtesten zu hören), dann hoch, dann tief. */
   frequencies: [1000, 2000, 4000, 6000, 8000, 500, 250],
-  /** Reglerbereich der Testtöne in dBFS. PLATZHALTER, bis feststeht, welche Pegel der DSP wirklich abspielt. */
-  levelMinDb: -60,
-  levelMaxDb: 0,
+  /**
+   * Reglerbereich der Testtöne in dBFS (Testton aus dem DSP, Befehl /testSignal).
+   * Oben begrenzt die Firmware: Ton (Sinus) höchstens −10, Rauschen −20 dBFS [Firmware: TEST_*_MAX_DB in TestSignal.h].
+   */
+  levelMinDb: -80,
+  levelMaxDb: { noise: -20, tone: -10 },
   levelStepDb: 1,
   /** Expander-Schwelle in dBFS (Grundrauschen ausblenden): ganz links = aus. PLATZHALTER-Bereich. */
   expanderMinDb: -100,
