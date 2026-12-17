@@ -118,3 +118,30 @@
 .banner-warning > ion-icon { color: var(--ion-color-warning-shade); }
 .banner-danger { background: rgba(var(--ion-color-danger-rgb), 0.14); }
 .banner-danger > ion-icon { color: var(--ion-color-danger); }
+
+/* ---------- PillGroup: kompakte Auswahl ---------- */
+.pill-group {
+  display: grid;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ion-color-primary-rgb), 0.07);
+}
+.pill-group button {
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ion-text-color);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pill-group button.active {
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-weight: 600;
+}
+.pill-group button:disabled { opacity: 0.4; cursor: default; }

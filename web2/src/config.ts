@@ -63,6 +63,26 @@ export const ADVANCED = {
   },
 } as const;
 
+/** Bildschirm "Diagnose". Werte aus der alten Oberfläche (web/js/config.js). */
+export const DIAGNOSIS = {
+  /** Mittenfrequenzen der Diagnose-Bänder [Firmware: NUM_RTA_BANDS, Bandpässe im DSP] */
+  bands: [250, 500, 1000, 2000, 4000, 6000, 8000],
+  /** neue Messwerte alle … ms [Firmware: meterRead] */
+  intervalMs: 250,
+  /** Anteil der neuen Messung beim Glätten, kleiner = ruhiger */
+  smoothing: 0.3,
+  /** darüber Warnung (0 dBFS ist das Maximum, etwas Messfehler erlaubt) */
+  maxValidDb: 3,
+  /** leiser gilt als Stille */
+  silenceDb: -90,
+  /** y-Achse: mindestens so viel dB hoch; größer sofort, enger erst nach shrinkAfterMs */
+  range: { minSpanDb: 20, shrinkAfterMs: 3000 },
+  /** Ausgangspegel: kleinster darstellbarer Wert (dBFS) */
+  meterMinDb: -72,
+  /** Testsignale (aus diesem Gerät, am Eingang des ADAU) */
+  signal: { levelMin: -60, levelMax: 0, levelStart: -20, freqMin: 20, freqMax: 20000, freqStart: 1000 },
+} as const;
+
 /** Bildschirm "Einfach". Bereiche sind PLATZHALTER, bis die ESP32-Befehle feststehen. */
 export const SIMPLE = {
   /** Verstärkung für leise Geräusche in dB */

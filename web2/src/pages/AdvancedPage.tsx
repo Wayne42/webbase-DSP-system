@@ -34,6 +34,7 @@ import FilterChart from '../components/advanced/FilterChart';
 import FilterRow from '../components/advanced/FilterRow';
 import { dbfs, hz, num, signedDb } from '../components/advanced/format';
 import PageLayout from '../components/PageLayout';
+import PillGroup from '../components/PillGroup';
 import SettingSlider from '../components/SettingSlider';
 import ToggleTile from '../components/ToggleTile';
 import { ADVANCED } from '../config';
@@ -198,20 +199,12 @@ export default function AdvancedPage() {
               </div>
 
               {/* Bandwahl: 7 Bänder nach Mittenfrequenz (in Hz, "k" = kHz) */}
-              <div className="band-picker" role="radiogroup" aria-label="Band wählen">
-                {ADVANCED.compBands.map((f, i) => (
-                  <button
-                    key={f}
-                    type="button"
-                    role="radio"
-                    aria-checked={i === band}
-                    className={i === band ? 'active' : ''}
-                    onClick={() => setBand(i)}
-                  >
-                    {f >= 1000 ? `${f / 1000}k` : f}
-                  </button>
-                ))}
-              </div>
+              <PillGroup
+                label="Band wählen"
+                value={String(band)}
+                onChange={(v) => setBand(Number(v))}
+                options={ADVANCED.compBands.map((f, i) => ({ value: String(i), label: f >= 1000 ? `${f / 1000}k` : String(f) }))}
+              />
               <p className="band-range muted">
                 Band {band + 1} von {ADVANCED.compBands.length} · um {hz(ADVANCED.compBands[band])}
               </p>

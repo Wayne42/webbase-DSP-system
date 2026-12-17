@@ -159,31 +159,6 @@
 .adv-card-head ion-button { white-space: nowrap; }
 .adv-mute { grid-template-columns: 1fr; }
 
-/* ---------- Bandwahl Kompressor (7 Bänder) ---------- */
-.band-picker {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(var(--ion-color-primary-rgb), 0.07);
-}
-.band-picker button {
-  min-height: 36px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--ion-text-color);
-  font: inherit;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-.band-picker button.active {
-  background: var(--ion-color-primary);
-  color: var(--ion-color-primary-contrast);
-  font-weight: 600;
-}
 .chart-tooltip-row.selected { font-weight: 600; }
 .legend-swatch.other { background: rgba(var(--ion-text-color-rgb), 0.3); }
 .legend-swatch.identity { background: none; border-top: 2px dashed rgba(var(--ion-text-color-rgb), 0.45); height: 0; }

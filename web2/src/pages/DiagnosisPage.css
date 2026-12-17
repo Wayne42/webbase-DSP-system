@@ -1,0 +1,90 @@
+/* Bildschirm "Diagnose" (Grundlayout, Abschnitte, Diagramm-Grundstil: AdvancedPage.css) */
+
+/* Live-Knopf in der Titelleiste */
+.live-button { --ion-toolbar-color: var(--ion-color-medium); font-weight: 600; }
+.live-button.on { --ion-toolbar-color: var(--ion-color-primary); }
+.live-button.on ion-icon { animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+
+.diag-lead { margin-top: 0; }
+.diag-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.diag-channel { flex: 0 0 96px; }
+.diag-unit { flex: 1 1 230px; }
+
+.diag-empty {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 140px; margin: 8px 0; border-radius: 14px;
+  border: 1px dashed rgba(var(--ion-text-color-rgb), 0.2);
+  color: var(--ion-color-medium); font-size: 14px; text-align: center; padding: 12px;
+}
+
+/* ---------- Ausgangspegel ---------- */
+.out-meter { display: grid; gap: 10px; }
+.out-row, .out-scale { display: grid; grid-template-columns: 18px 1fr 92px; gap: 10px; align-items: center; }
+.out-ch { font-weight: 600; color: var(--ion-text-color); }
+.out-track { height: 14px; border-radius: 7px; background: rgba(var(--ion-text-color-rgb), 0.08); overflow: hidden; }
+.out-fill { height: 100%; border-radius: 7px; background: var(--ion-color-primary); transition: width 0.22s linear; }
+.out-fill.hot { background: var(--ion-color-warning); }
+.out-value { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ion-text-color); }
+.out-value ion-icon { color: var(--ion-color-warning-shade); }
+.out-ticks { position: relative; height: 14px; font-size: 10px; color: var(--ion-color-medium); }
+.out-ticks span { position: absolute; transform: translateX(-50%); }
+
+/* ---------- Pegel je Band ---------- */
+.band-chart-wrap { margin-top: 6px; }
+.band-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.band-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.band-line.pre { stroke: var(--ion-color-medium); stroke-dasharray: 5 4; }
+.band-line.post { stroke: var(--ion-color-primary); stroke-width: 2.5; }
+.band-dot.pre { fill: var(--ion-background-color); stroke: var(--ion-color-medium); stroke-width: 1.5; }
+.band-dot.post { fill: var(--ion-color-primary); stroke: var(--ion-background-color); stroke-width: 1.5; }
+.band-hover { fill: rgba(var(--ion-color-primary-rgb), 0.08); }
+.change-bar { fill: rgba(var(--ion-text-color-rgb), 0.35); }
+.change-label { fill: var(--ion-text-color); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+.legend-swatch.pre { background: none; height: 0; border-top: 2px dashed var(--ion-color-medium); }
+
+.diag-details { margin-top: 12px; }
+.diag-details summary { cursor: pointer; font-size: 14px; color: var(--ion-color-primary); padding: 6px 0; }
+
+/* Tabellen (Rohwerte, Messtabelle) */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ion-text-color); }
+.data-table th, .data-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(var(--ion-text-color-rgb), 0.08); white-space: nowrap; }
+.data-table th:first-child { text-align: left; }
+.data-table thead th { font-weight: 600; vertical-align: bottom; }
+.data-table th small { display: block; font-weight: 400; color: var(--ion-color-medium); font-size: 11px; }
+
+.diag-benefit dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; }
+.diag-benefit dl div { padding: 10px; border-radius: 12px; background: rgba(var(--ion-color-primary-rgb), 0.06); text-align: center; }
+.diag-benefit dd { margin: 0; font-size: 20px; font-weight: 600; color: var(--ion-text-color); }
+.diag-benefit dt { font-size: 12px; color: var(--ion-color-medium); }
+
+/* ---------- Zum Vergleich umgehen ---------- */
+.bypass-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 420px) { .bypass-chips { grid-template-columns: repeat(2, 1fr); } }
+.bypass-chip {
+  padding: 10px 6px; border-radius: 14px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600;
+  border: 1.5px solid rgba(var(--ion-color-primary-rgb), 0.25); background: rgba(var(--ion-color-primary-rgb), 0.05);
+  color: var(--ion-text-color);
+}
+.bypass-chip small { display: block; font-size: 12px; font-weight: 400; color: var(--ion-color-medium); }
+.bypass-chip.on { border-color: var(--ion-color-warning); background: rgba(var(--ion-color-warning-rgb), 0.2); }
+.bypass-chip.on .bypass-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.bypass-chip.on small { color: var(--ion-text-color); }
+.bypass-all { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+
+/* ---------- Testsignale ---------- */
+.signals { display: grid; gap: 10px; }
+.signals .banner { margin: 0; }
+.signal-row { border-radius: 14px; padding: 6px 12px 4px; background: rgba(var(--ion-color-primary-rgb), 0.05); }
+.signal-row.off .setting-slider { opacity: 0.5; }
+.signal-head { display: flex; align-items: center; gap: 10px; }
+.signal-type {
+  padding: 6px 8px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), 0.3); background: var(--ion-background-color); color: var(--ion-text-color);
+}
+.signal-spacer { flex: 1; }
+.signal-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.signal-buttons ion-button { text-transform: none; letter-spacing: 0; }
+.signal-status { margin: 0; color: var(--ion-text-color); }
+.signal-empty { text-align: center; margin: 4px 0; }
